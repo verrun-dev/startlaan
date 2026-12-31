@@ -10,7 +10,7 @@ This repository is a local, synthetic case-management exercise for Verified Run.
 - Keep business rules in `domain` and use cases in `application`. Both are framework-free Kotlin. Depend on ports for persistence and contact lookup. See the [module map and flows](docs/architecture.md).
 - Enforce case access and journal visibility on the server. Check the active profile, municipality or applicant ownership, and the relevant version before writes. Preserve existing journal entries, including hidden notes.
 - Preserve compatibility with queued submissions. Keep Kafka replay safe, attachment validation on both sides and draft cleanup conditional on the submitted version.
-- For public API changes, update `frontend/openapi/startlaan.yaml` and the typed React client together unless the exercise explicitly stages the contract work separately. Never edit generated types, build output or installed packages. Keep both UI languages in sync.
+- For public API changes, update `frontend/openapi/startlaan.yaml` and the typed React client together unless the exercise explicitly stages the contract work separately. Never edit generated types, build output or installed packages. Keep both UI languages in sync. For UI changes, run `mvn -B -ntp -pl frontend clean verify` and inspect `frontend/target/vitest-reports/TEST-frontend.xml`.
 
 ## Verification
 

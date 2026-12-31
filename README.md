@@ -69,11 +69,13 @@ See the [module map, delivery guarantees and case transitions](docs/architecture
 
 Run verification with Docker available. Testcontainers creates disposable databases and a broker independently of the demo volumes. Stop the demo JARs before rebuilding in the same working tree. Maven generates the React client types from [the contract](frontend/openapi/startlaan.yaml), type-checks the frontend and packages the static assets. Surefire runs unit and web tests. Failsafe runs the PostgreSQL and Kafka integration tests during `verify`. Inspect both `target/surefire-reports` and `target/failsafe-reports` in the modules.
 
+The same Maven command runs the React tests in Vitest with jsdom. They cover saving and reopening an application, switching languages, validating child ages and handling a version conflict. The report is [generated during verification](frontend/pom.xml) at `frontend/target/vitest-reports/TEST-frontend.xml`. To run just the frontend, use `mvn -B -ntp -pl frontend clean verify`.
+
 For a quick domain-only run with JDK 21, use `mvn -B -ntp -pl domain -am test`.
 
 ## Try Verified Run
 
-Start with a clean clone and [Verrun](https://github.com/verrun-dev/verrun) 0.8.0b5. The repository intentionally leaves onboarding to you. Review the proposed Maven checks during init. Finish provider setup when prompted or run `verrun setup` afterwards. Keep your local settings private.
+Start with a clean clone and [Verrun](https://github.com/verrun-dev/verrun) 0.8.0b5. The repository intentionally leaves onboarding to you. Review the proposed Maven checks during init. The frontend runs inside Maven. Verrun 0.8.0b5 runs the build but only lists the JVM test reports by default. In versions with mixed Maven project detection, look for a separate `frontend-vitest` report. Finish provider setup when prompted or run `verrun setup` afterwards. Keep your local settings private.
 
 ```sh
 verrun --version

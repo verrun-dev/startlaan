@@ -71,6 +71,14 @@
             <goals><goal>exec</goal></goals>
             <configuration><commandlineArgs>run build</commandlineArgs></configuration>
           </execution>
+          <execution>
+            <id>react-vitest</id>
+            <phase>verify</phase>
+            <goals><goal>exec</goal></goals>
+            <configuration>
+              <commandlineArgs>run test -- --reporter=junit --outputFile=../vitest-reports/TEST-frontend.xml</commandlineArgs>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>
