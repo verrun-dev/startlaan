@@ -76,13 +76,12 @@ class Intake(
         val id = if (draftVersion == null) proposed else {
             val bytes = json.writeValueAsBytes(listOf(form, images))
             val digest = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
-            // A retry may arrive after registration removed the original draft.
+            // Read the draft first. If registration already removed it, its committed
+            // receipt is visible to the lookup below, even for overlapping retries.
+            val current = drafts.read(actor.id)?.version
             val existing = references.existing(actor.id, draftVersion, digest)
             if (existing != null && store.find(existing)?.applicantId == actor.id) return Accepted(existing)
-            if (drafts.read(actor.id)?.version != draftVersion) {
-                if (existing != null && store.find(existing)?.applicantId == actor.id) return Accepted(existing)
-                throw StaleCase()
-            }
+            if (current != draftVersion) throw StaleCase()
             existing ?: references.reserve(actor.id, draftVersion, proposed, digest) ?: throw StaleCase()
         }
         val event = Submission(id, actor.id, at, form, images, draftVersion)
