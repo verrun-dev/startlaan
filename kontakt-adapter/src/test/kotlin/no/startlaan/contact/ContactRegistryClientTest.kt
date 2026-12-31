@@ -13,6 +13,9 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 
 class ContactRegistryClientTest {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -72,6 +75,33 @@ class ContactRegistryClientTest {
         server.createContext("/") { it.close() }
         server.start()
         assertNull(client.lookup("32019000001"))
+    }
+
+    @Test
+    fun `oppslag avbrytes også når bare starten på svaret er mottatt`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                it.requestBody.readAllBytes()
+                it.responseHeaders.add("Content-Type", "application/json")
+                it.sendResponseHeaders(200, 0)
+                it.responseBody.write('{'.code)
+                it.responseBody.flush()
+                started.countDown()
+                release.await(10, TimeUnit.SECONDS)
+            }
+        }
+        server.start()
+        val lookup = FutureTask { client.lookup("32019000001") }
+        Thread.startVirtualThread(lookup)
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            assertNull(lookup.get(3, TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+            lookup.cancel(true)
+        }
     }
 
     @Test

@@ -27,7 +27,7 @@ The case service checks access before calling `ContactPort`. Its [Kotlin adapter
 accepts only demo numbers and sends the number in the body of `POST /kontaktregister/oppslag`.
 Spring shares one `HttpKt` client and its Jackson mapper across lookups. The transport connects
 directly to the local simulator, refuses redirects and has a 500 ms connection timeout.
-The request timeout is one second. If the register is unavailable or returns unusable data,
+The one-second deadline includes reading the response body. If the register is unavailable or returns unusable data,
 the contact endpoint responds with 503. The case itself remains readable.
 
 ## Drafts and asynchronous intake

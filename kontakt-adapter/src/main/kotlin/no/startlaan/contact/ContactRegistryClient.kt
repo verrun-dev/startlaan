@@ -11,6 +11,11 @@ import org.springframework.http.InvalidMediaTypeException
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import java.io.IOException
+import java.net.http.HttpResponse
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 @Component
 class ContactRegistryClient(@param:Qualifier("registryHttp") private val http: HttpKt) : ContactPort {
@@ -18,11 +23,9 @@ class ContactRegistryClient(@param:Qualifier("registryHttp") private val http: H
 
     override fun lookup(fodselsnummer: String): Contact? {
         // Send aldri reelle fødselsnumre til simulatoren.
-        if (!demoNumber.matches(fodselsnummer)) return null
+        if (!demoNumber.matches(fodselsnummer) || Thread.currentThread().isInterrupted) return null
         return try {
-            val response = http.post("/kontaktregister/oppslag") {
-                json(Lookup(fodselsnummer))
-            }
+            val response = request(fodselsnummer) ?: return null
             if (response.statusCode() !in 200..299) return null
             val type = MediaType.parseMediaType(response.header("Content-Type") ?: return null)
             if (type.type != "application" || (type.subtype != "json" && type.subtypeSuffix != "json")) return null
@@ -37,6 +40,23 @@ class ContactRegistryClient(@param:Qualifier("registryHttp") private val http: H
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             null
+        }
+    }
+
+    // På JDK 21 slutter HTTP-klienten å måle tid når svarhodene kommer. Avgrens også lesingen av kroppen.
+    private fun request(number: String): HttpResponse<String>? {
+        val call = FutureTask {
+            http.post("/kontaktregister/oppslag") { json(Lookup(number)) }
+        }
+        Thread.startVirtualThread(call)
+        return try {
+            call.get(http.requestTimeout.toNanos(), TimeUnit.NANOSECONDS)
+        } catch (_: TimeoutException) {
+            null
+        } catch (failed: ExecutionException) {
+            throw failed.cause ?: failed
+        } finally {
+            call.cancel(true)
         }
     }
 
