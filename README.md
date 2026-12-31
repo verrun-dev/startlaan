@@ -42,7 +42,7 @@ Open the root `pom.xml` as one Maven project, select JDK 21 as project SDK and l
 | `./start.sh` | None | All six services |
 | `./start.sh sak` | **Startlån – Saksbehandling** on 8093 | Everything except the case API and Kafka consumer |
 | `./start.sh portal` | **Startlån – Søknadsportal** on 8092 | Everything except the applicant API and intake |
-| `./start.sh begge` | Both, one after the other | React, contact simulator, PostgreSQL and Kafka |
+| `./start.sh both` | Start **Startlån – Søknadsportal** and **Startlån – Saksbehandling** | React, contact simulator, PostgreSQL and Kafka |
 
 The two [run configurations](.run) use the same `app` module and `no.startlaan.StartlaanApplicationKt`. To create one manually, choose Application, the `app` classpath and program arguments `--spring.profiles.active=sak` or `--spring.profiles.active=portal`. Stop the previous IntelliJ processes before switching modes. Return to `./start.sh` to run everything in Docker.
 

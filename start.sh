@@ -6,13 +6,13 @@ cd "$(dirname "$0")"
 mode=${1:-all}
 case "$mode" in
   stop) exec docker compose stop ;;
-  all|sak|portal|begge)
+  all|sak|portal|both)
     files=(-f compose.yaml)
     local_apps=()
     for app in portal sak; do
       port=8092
       [[ "$app" == sak ]] && port=8093
-      if [[ "$mode" == "$app" || "$mode" == begge ]]; then
+      if [[ "$mode" == "$app" || "$mode" == both ]]; then
         files+=(-f "compose.debug-$app.yaml")
         local_apps+=("$app")
       elif (echo >/dev/tcp/127.0.0.1/"$port") >/dev/null 2>&1; then
@@ -26,10 +26,10 @@ case "$mode" in
     fi
     export COMPOSE_PARALLEL_LIMIT=1
     docker compose "${files[@]}" up -d --build --wait
-    if [[ "$mode" == sak || "$mode" == begge ]]; then
+    if [[ "$mode" == sak || "$mode" == both ]]; then
       echo "Velg Debug i IntelliJ → Startlån – Saksbehandling (8093)"
     fi
-    if [[ "$mode" == portal || "$mode" == begge ]]; then
+    if [[ "$mode" == portal || "$mode" == both ]]; then
       echo "Velg Debug i IntelliJ → Startlån – Søknadsportal (8092)"
     fi
     echo "Søknadsportal   http://127.0.0.1:${STARTLAAN_PORT:-8090}/#portal"
@@ -37,7 +37,7 @@ case "$mode" in
     echo "Stopp med ./start.sh stop. Data beholdes."
     exit 0 ;;
   --local|--built) ;;
-  *) echo "Bruk ./start.sh [sak|portal|begge|stop|--local|--built]" >&2; exit 1 ;;
+  *) echo "Bruk ./start.sh [sak|portal|both|stop|--local|--built]" >&2; exit 1 ;;
 esac
 source scripts/java21.sh
 case "${1:-}" in
