@@ -13,10 +13,10 @@ object DemoProfiles {
         "Nora Berg", "Jonas Holm", "Sara Nilsen", "Marius Dahl", "Amina Ali", "Thea Strand",
         "Erik Moen", "Ingrid Lund", "Oliver Vik", "Vilde Hansen", "Ida Solberg", "Ivar Bakke"
     ).mapIndexed { index, name ->
-        Profile("applicant-${index + 1}", name, if (index < 10) "Trondheim" else "Bergen", Role.APPLICANT)
+        Profile("applicant-${index + 1}", name, if (index < 10) "Trondheim" else "Bergen", Role.APPLICANT,
+            "320190" + (index + 1).toString().padStart(5, '0'))
     }
     val all = officers + residents
 
-    fun identifier(id: String): String? = residents.indexOfFirst { it.id == id }
-        .takeIf { it >= 0 }?.let { "320190" + (it + 1).toString().padStart(5, '0') }
+    fun identifier(id: String) = residents.find { it.id == id }?.fodselsnummer
 }

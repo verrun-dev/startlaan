@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
 import no.startlaan.domain.CaseStore
 import no.startlaan.domain.DocumentStore
+import no.startlaan.domain.DraftStore
 import no.startlaan.intake.*
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.apache.kafka.clients.producer.ProducerRecord
@@ -18,7 +19,8 @@ import org.springframework.util.backoff.FixedBackOff
 import java.util.concurrent.TimeUnit
 
 @Component
-class Registration(json: ObjectMapper, private val cases: CaseStore, private val pictures: DocumentStore) {
+class Registration(json: ObjectMapper, private val cases: CaseStore, private val pictures: DocumentStore,
+                   private val drafts: DraftStore) {
     private val reader = json.readerFor(Submission::class.java)
         .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
 
@@ -38,6 +40,7 @@ class Registration(json: ObjectMapper, private val cases: CaseStore, private val
         val files = event.images.map(Images::decode)
         cases.insert(item)
         pictures.save(item.id, files)
+        event.draftVersion?.let { drafts.delete(applicant.id, it) }
     }
 }
 

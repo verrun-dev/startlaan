@@ -16,16 +16,25 @@ paths:
     post:
       operationId: switchProfile
       summary: Bytt aktiv profil i denne sesjonen
+      description: Velg én profil-ID eller et simulert fødselsnummer fra demoprofilene.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [profileId]
-              properties:
-                profileId:
-                  type: string
+              oneOf:
+                - type: object
+                  required: [profileId]
+                  additionalProperties: false
+                  properties:
+                    profileId:
+                      type: string
+                - type: object
+                  required: [fodselsnummer]
+                  additionalProperties: false
+                  properties:
+                    fodselsnummer:
+                      $ref: '#/components/schemas/DemoId'
       responses:
         '200':
           $ref: '#/components/responses/Session'
@@ -33,6 +42,66 @@ paths:
           $ref: '#/components/responses/Invalid'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/draft:
+    parameters:
+      - $ref: '#/components/parameters/Profile'
+    get:
+      operationId: getDraft
+      summary: Hent søkerens søknadsutkast
+      description: Uten lagret utkast får søkeren et tomt utkast med versjon 0.
+      responses:
+        '200':
+          description: Søkerens lagrede utkast eller et tomt utkast.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+              example: {version: 0, step: 0, fields: {}, images: []}
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    put:
+      operationId: saveDraft
+      summary: Lagre søkerens utkast med versjonskontroll
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Draft'
+      responses:
+        '200':
+          description: Lagret utkast med oppdatert versjon.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteDraft
+      summary: Slett søkerens utkast hvis versjonen fremdeles stemmer
+      parameters:
+        - name: version
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '204':
+          description: Utkastet er slettet.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/cases:
     get:
       operationId: listCases
@@ -57,6 +126,13 @@ paths:
         skjer asynkront etter at Kafka har bekreftet mottak.
       parameters:
         - $ref: '#/components/parameters/Profile'
+        - name: X-Draft-Version
+          in: header
+          required: false
+          description: Versjonen av utkastet som sendes inn. En utdatert versjon gir HTTP 409.
+          schema:
+            type: integer
+            minimum: 0
       requestBody:
         required: true
         content:
@@ -248,7 +324,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Conflict:
-      description: Kontroller aktiv profil og sakens status og versjon før du prøver igjen.
+      description: Kontroller aktiv profil og hent siste versjon av saken eller utkastet før du prøver igjen.
       content:
         application/json:
           schema:
@@ -277,6 +353,51 @@ components:
         role:
           type: string
           enum: [OFFICER, APPLICANT]
+        fodselsnummer:
+          $ref: '#/components/schemas/DemoId'
+    DemoId:
+      type: string
+      pattern: '^320190[0-9]{5}$'
+      description: Simulert fødselsnummer for en søker. Bruk bare demoprofiler med fiktiv fødselsdag 32.
+      example: '32019000001'
+    Draft:
+      type: object
+      required: [version, step, fields, images]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+        step:
+          type: integer
+          minimum: 0
+          maximum: 3
+        fields:
+          type: object
+          description: Uferdige skjemaverdier, også tall, lagres som tekst eller lister med tekst.
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+        images:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            required: [contentType, base64]
+            properties:
+              contentType:
+                type: string
+                enum: [image/png, image/jpeg]
+              base64:
+                type: string
+                format: byte
+                maxLength: 1398104
+                description: Base64-kodet bilde på høyst 1 MiB etter dekoding.
+        updatedAt:
+          type: string
+          format: date-time
     CaseSummary:
       type: object
       required: [id, applicantName, municipality, status, submittedAt, requested]

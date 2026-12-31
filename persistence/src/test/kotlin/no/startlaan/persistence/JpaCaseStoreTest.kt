@@ -3,6 +3,7 @@ package no.startlaan.persistence
 import no.startlaan.domain.CaseImage
 import no.startlaan.domain.CaseStore
 import no.startlaan.domain.DocumentStore
+import no.startlaan.domain.DraftStore
 import no.startlaan.domain.EntryType
 import no.startlaan.domain.Finances
 import no.startlaan.domain.Household
@@ -12,6 +13,7 @@ import no.startlaan.domain.PictureInfo
 import no.startlaan.domain.Status
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -36,7 +38,7 @@ import java.time.Instant
 
 @Configuration(proxyBeanMethods = false)
 @EnableAutoConfiguration
-@Import(JpaCaseStore::class, JdbcDocumentStore::class)
+@Import(JpaCaseStore::class, JdbcDocumentStore::class, JdbcDraftStore::class)
 class PersistenceTestConfiguration
 
 @Testcontainers
@@ -48,6 +50,7 @@ class PersistenceTestConfiguration
 class JpaCaseStoreTest @Autowired constructor(
     private val store: CaseStore,
     private val documents: DocumentStore,
+    private val drafts: DraftStore,
     private val transaction: TransactionTemplate,
     private val jdbc: JdbcTemplate
 ) {
@@ -177,5 +180,55 @@ class JpaCaseStoreTest @Autowired constructor(
         }
         assertNull(store.find(item.id))
         assertTrue(documents.list(item.id).isEmpty())
+    }
+
+    @Test
+    fun `a draft retains nested JSON and images privately for each applicant`() {
+        val payload = """{"household":{"address":"Østveien 8"},"images":[{"base64":"AAECAw=="}]}"""
+        val first = drafts.save("person-10", 0, payload)
+        assertTrue(first.version > 0)
+        assertEquals(first, drafts.read("person-10"))
+        assertEquals(true, jdbc.queryForObject(
+            "select cast(? as jsonb) = cast(? as jsonb)", Boolean::class.java, payload, first.json
+        ))
+        assertNull(drafts.read("person-11"))
+        val second = drafts.save("person-11", 0, "{}")
+        assertThrows(OptimisticLockingFailureException::class.java) {
+            drafts.save("person-11", first.version, payload)
+        }
+        assertFalse(drafts.delete("person-11", first.version))
+        assertEquals(second, drafts.read("person-11"))
+        assertEquals(first, drafts.read("person-10"))
+    }
+
+    @Test
+    fun `stale tabs cannot overwrite or remove a newer draft even after recreation`() {
+        val id = "person-12"
+        val first = drafts.save(id, 0, """{"step":1}""")
+        assertThrows(OptimisticLockingFailureException::class.java) { drafts.save(id, 0, "{}") }
+        val updated = drafts.save(id, first.version, """{"step":2}""")
+        assertTrue(updated.version > first.version)
+        assertThrows(OptimisticLockingFailureException::class.java) { drafts.save(id, first.version, "{}") }
+        assertFalse(drafts.delete(id, first.version))
+        assertEquals(updated, drafts.read(id))
+
+        assertTrue(drafts.delete(id, updated.version))
+        assertNull(drafts.read(id))
+        assertFalse(drafts.delete(id, updated.version))
+        assertThrows(OptimisticLockingFailureException::class.java) { drafts.save(id, updated.version, "{}") }
+        assertNull(drafts.read(id))
+        val recreated = drafts.save(id, 0, """{"step":3}""")
+        assertTrue(recreated.version > updated.version)
+        assertFalse(drafts.delete(id, updated.version))
+        assertThrows(OptimisticLockingFailureException::class.java) { drafts.save(id, first.version, "{}") }
+        assertEquals(recreated, drafts.read(id))
+    }
+
+    @Test
+    fun `invalid JSON cannot corrupt a saved draft`() {
+        val id = "person-13"
+        val saved = drafts.save(id, 0, "{}")
+        assertThrows(DataIntegrityViolationException::class.java) { drafts.save(id, saved.version, "{") }
+        assertEquals(saved, drafts.read(id))
     }
 }

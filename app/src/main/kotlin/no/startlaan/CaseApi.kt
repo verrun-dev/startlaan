@@ -14,32 +14,12 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.*
 
-data class SelectProfile(val profileId: String)
-data class Session(val active: Profile, val profiles: List<Profile>)
 data class Problem(val message: String)
 class ContactUnavailable : RuntimeException()
 
 @RestController
 @RequestMapping("/api")
 class CaseApi(private val service: CaseService, private val intake: Intake) {
-    private fun actor(session: HttpSession) = DemoProfiles.all.firstOrNull {
-        it.id == session.getAttribute("profile")
-    } ?: DemoProfiles.officers.first()
-
-    private fun writer(session: HttpSession, expected: String?): Profile =
-        actor(session).takeIf { it.id == expected } ?: throw ForbiddenAction()
-
-    @GetMapping("/session")
-    fun current(session: HttpSession) = Session(actor(session), DemoProfiles.all)
-
-    @PostMapping("/session", consumes = ["application/json"])
-    fun select(@RequestBody input: SelectProfile, session: HttpSession): Session {
-        val chosen = DemoProfiles.all.firstOrNull { it.id == input.profileId }
-            ?: throw IllegalArgumentException("Ukjent demoprofil.")
-        session.setAttribute("profile", chosen.id)
-        return Session(chosen, DemoProfiles.all)
-    }
-
     @GetMapping("/cases")
     fun list(session: HttpSession) = service.list(actor(session)).map { it.summary() }
 
@@ -48,17 +28,19 @@ class CaseApi(private val service: CaseService, private val intake: Intake) {
     fun submit(
         session: HttpSession,
         @RequestHeader("X-Profile", required = false) expected: String?,
+        @RequestHeader("X-Draft-Version", required = false) version: Long?,
         @RequestBody body: ByteArray
-    ) = intake.accept(writer(session, expected), body, emptyList())
+    ) = intake.accept(writer(session, expected), body, emptyList(), version)
 
     @PostMapping("/applications", consumes = ["multipart/form-data"])
     @ResponseStatus(ACCEPTED)
     fun withPictures(
         session: HttpSession,
         @RequestHeader("X-Profile", required = false) expected: String?,
+        @RequestHeader("X-Draft-Version", required = false) version: Long?,
         @RequestPart("application") body: ByteArray,
         @RequestPart("images", required = false) images: List<MultipartFile>?
-    ) = intake.accept(writer(session, expected), body, images.orEmpty())
+    ) = intake.accept(writer(session, expected), body, images.orEmpty(), version)
 
     @GetMapping("/cases/{id}/pictures/{index}")
     fun picture(session: HttpSession, @PathVariable id: String, @PathVariable index: Int): ResponseEntity<ByteArray> {
@@ -102,6 +84,10 @@ class CaseApi(private val service: CaseService, private val intake: Intake) {
 
 @RestControllerAdvice
 class Errors {
+    @ExceptionHandler(DraftConflict::class)
+    fun draftChanged() = ResponseEntity.status(CONFLICT).body(Problem("Utkastet er endret. Åpne det fra oversikten."))
+
+
     @ExceptionHandler(ReceiptPending::class)
     fun pending() = ResponseEntity.status(SERVICE_UNAVAILABLE)
         .body(Problem("Vi mangler bekreftelse. Se etter saken i oversikten før du sender på nytt."))

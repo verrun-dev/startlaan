@@ -5,7 +5,7 @@ import java.time.Clock
 
 enum class Role { OFFICER, APPLICANT }
 
-data class Profile(val id: String, val name: String, val municipality: String, val role: Role) {
+data class Profile(val id: String, val name: String, val municipality: String, val role: Role, val fodselsnummer: String? = null) {
     fun officer() = role == Role.OFFICER
 }
 

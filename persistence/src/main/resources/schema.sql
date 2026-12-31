@@ -47,3 +47,21 @@ CREATE TABLE IF NOT EXISTS case_picture (
     byte_count      integer GENERATED ALWAYS AS (octet_length(bytes)) STORED,
     PRIMARY KEY (case_id, ordinal)
 );
+
+CREATE SCHEMA IF NOT EXISTS portal;
+-- Versions must survive deletion so a delayed request cannot affect a later draft.
+CREATE SEQUENCE IF NOT EXISTS portal.draft_version;
+CREATE TABLE IF NOT EXISTS portal.application_draft (
+    applicant_id    varchar(100) PRIMARY KEY,
+    payload         jsonb NOT NULL CHECK (jsonb_typeof(payload) = 'object'),
+    version         bigint NOT NULL DEFAULT nextval('portal.draft_version') CHECK (version > 0),
+    updated_at      timestamp with time zone NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE TABLE IF NOT EXISTS portal.submission (
+    applicant_id varchar(100) NOT NULL,
+    draft_version bigint NOT NULL,
+    case_id varchar(32) NOT NULL UNIQUE,
+    fingerprint varchar(64) NOT NULL,
+    PRIMARY KEY (applicant_id, draft_version)
+);

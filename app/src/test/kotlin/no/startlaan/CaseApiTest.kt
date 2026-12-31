@@ -20,9 +20,11 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
@@ -60,7 +62,7 @@ class CaseApiTest @Autowired constructor(
         }
     }
 
-    private val session = MockHttpSession()
+    private var session = MockHttpSession()
     private var profile = "officer-trondheim"
     private val application = """
         {"household":{"adults":1,"children":2,"housing":"Leier","address":"Testveien 3","childAges":[5,8]},
@@ -216,16 +218,16 @@ class CaseApiTest @Autowired constructor(
         read("/api/cases/$id/pictures/0").andExpect(status().isNotFound)
     }
 
+    private fun send(id: String, form: String = extendedApplication) {
+        val payload = """
+            {"id":"$id","applicantId":"applicant-1","submittedAt":"2026-01-01T12:00:00Z",
+             "application":$form,"images":[],"futureField":{"producer":"v2"}}
+        """.trimIndent()
+        producer.send("startlaan.soknader.v1", 0, id, payload).get(20, SECONDS)
+    }
+
     @Test
     fun `Kafka accepts extra fields and replay preserves the existing case and journal`() {
-        fun send(id: String) {
-            val payload = """
-                {"id":"$id","applicantId":"applicant-1","submittedAt":"2026-01-01T12:00:00Z",
-                 "application":$extendedApplication,"images":[],"futureField":{"producer":"v2"}}
-            """.trimIndent()
-            producer.send("startlaan.soknader.v1", 0, id, payload).get(20, SECONDS)
-        }
-
         val id = "SL-2026-9001"
         send(id)
         val first = awaitCase(id)
@@ -238,5 +240,88 @@ class CaseApiTest @Autowired constructor(
         assertApplication(awaitCase("SL-2026-9002"))
         assertEquals(1, visibleIds().count { it == id })
         assertEquals(reviewed, read("/api/cases/$id").body())
+    }
+
+    @Test
+    fun `Kafka skips a malformed application and processes the next record on that partition`() {
+        val malformed = (json.readTree(application) as ObjectNode).apply { remove("motivation") }
+        send("SL-2026-9003", malformed.toString())
+        send("SL-2026-9004")
+        assertApplication(awaitCase("SL-2026-9004"))
+        read("/api/cases/SL-2026-9003").andExpect(status().isNotFound)
+        assertFalse("SL-2026-9003" in visibleIds())
+    }
+
+    private fun loadDraft(header: String = profile) =
+        mvc.perform(get("/api/draft").session(session).header("X-Profile", header))
+
+    private fun saveDraft(version: Long, step: Int, header: String = profile) = mvc.perform(
+        put("/api/draft").session(session).header("X-Profile", header).contentType(MediaType.APPLICATION_JSON)
+            .content("""{"version":$version,"step":$step,"fields":{"address":"Testveien 3","ages":["5","8"]},"images":[]}""")
+    )
+
+    private fun discardDraft(version: Long, header: String = profile) =
+        mvc.perform(delete("/api/draft").session(session).header("X-Profile", header).param("version", version.toString()))
+
+    @Test
+    fun `officers and stale tabs cannot read save or discard an applicants draft`() {
+        choose("applicant-7")
+        val saved = saveDraft(0, 1).body()
+        val version = saved["version"].longValue()
+        choose("applicant-9")
+        assertEquals(0L, loadDraft().body()["version"].longValue())
+        loadDraft("applicant-7").andExpect(status().isForbidden)
+        saveDraft(0, 2, "applicant-7").andExpect(status().isForbidden)
+        discardDraft(version, "applicant-7").andExpect(status().isForbidden)
+
+        choose("officer-trondheim")
+        loadDraft().andExpect(status().isForbidden)
+        saveDraft(0, 1).andExpect(status().isForbidden)
+        discardDraft(version).andExpect(status().isForbidden)
+
+        choose("applicant-7")
+        assertEquals(saved, loadDraft().body())
+        discardDraft(version).andExpect(status().isNoContent)
+        assertEquals(0L, loadDraft().body()["version"].longValue())
+    }
+
+    @Test
+    fun `an applicant can resume in a fresh session and submit only the latest autosaved draft`() {
+        choose("applicant-8")
+        val first = saveDraft(0, 1).body()["version"].longValue()
+        val saved = saveDraft(first, 2).body()
+        val current = saved["version"].longValue()
+        assertTrue(current > first)
+        choose("officer-trondheim")
+
+        session = MockHttpSession()
+        val login = write("/api/session", """{"fodselsnummer":"32019000008"}""").body()
+        profile = login["active"]["id"].asText()
+        assertEquals("applicant-8", profile)
+        val resumed = loadDraft().body()
+        assertEquals(saved, resumed)
+        assertEquals(2, resumed["step"].intValue())
+        assertEquals("Testveien 3", resumed["fields"]["address"].asText())
+        assertEquals(listOf("5", "8"), resumed["fields"]["ages"].map { it.asText() })
+
+        fun submitVersion(version: Long) = mvc.perform(
+            post("/api/applications").session(session).header("X-Profile", profile)
+                .header("X-Draft-Version", version).contentType(MediaType.APPLICATION_JSON).content(application)
+        )
+        saveDraft(first, 3).andExpect(status().isConflict)
+        discardDraft(first).andExpect(status().isConflict)
+        submitVersion(first).andExpect(status().isConflict)
+        assertEquals(saved, loadDraft().body())
+        val receipt = submitVersion(current).body(202)
+        val id = receipt["id"].asText()
+        assertApplication(awaitCase(id))
+        // Simulate a lost HTTP acknowledgement after the consumer removed the draft.
+        assertEquals(receipt, submitVersion(current).body(202))
+        assertEquals(listOf(id), visibleIds())
+        await().atMost(10, SECONDS).untilAsserted {
+            val empty = loadDraft().body()
+            assertEquals(0L, empty["version"].longValue())
+            assertTrue(empty["fields"].isEmpty)
+        }
     }
 }
