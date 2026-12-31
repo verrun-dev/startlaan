@@ -16,7 +16,7 @@
         <targetPath>static</targetPath>
       </resource>
       <resource>
-        <directory>../openapi</directory>
+        <directory>openapi</directory>
         <targetPath>static/openapi</targetPath>
       </resource>
     </resources>
@@ -38,15 +38,12 @@
                   <targetPath>ui</targetPath>
                   <includes>
                     <include>src/**</include>
+                    <include>openapi/**</include>
                     <include>*.json</include>
                     <include>index.html</include>
                     <include>vite.config.ts</include>
                   </includes>
                   <excludes><exclude>src/generated/**</exclude></excludes>
-                </resource>
-                <resource>
-                  <directory>../openapi</directory>
-                  <targetPath>openapi</targetPath>
                 </resource>
               </resources>
             </configuration>

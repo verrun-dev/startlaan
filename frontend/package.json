@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "generate": "openapi-typescript ../openapi/startlaan.yaml -o src/generated/schema.ts",
+    "generate": "openapi-typescript openapi/startlaan.yaml -o src/generated/schema.ts",
     "build": "npm run generate && tsc --noEmit && vite build",
     "dev": "npm run generate && vite"
   },
