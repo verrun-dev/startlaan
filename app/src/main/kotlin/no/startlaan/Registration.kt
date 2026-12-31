@@ -10,6 +10,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.apache.kafka.clients.producer.ProducerRecord
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Profile
 import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.kafka.listener.DefaultErrorHandler
@@ -19,6 +20,7 @@ import org.springframework.util.backoff.FixedBackOff
 import java.util.concurrent.TimeUnit
 
 @Component
+@Profile("!portal")
 class Registration(json: ObjectMapper, private val cases: CaseStore, private val pictures: DocumentStore,
                    private val drafts: DraftStore) {
     private val reader = json.readerFor(Submission::class.java)
@@ -45,6 +47,7 @@ class Registration(json: ObjectMapper, private val cases: CaseStore, private val
 }
 
 @Configuration
+@Profile("!portal")
 class Recovery {
     @Bean
     fun failedSubmissions(template: KafkaTemplate<String, String>) =

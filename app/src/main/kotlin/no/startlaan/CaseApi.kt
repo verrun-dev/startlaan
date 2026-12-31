@@ -3,11 +3,10 @@ package no.startlaan
 import jakarta.servlet.http.HttpSession
 import no.startlaan.application.*
 import no.startlaan.domain.*
-import no.startlaan.intake.Intake
 import no.startlaan.intake.ReceiptPending
+import org.springframework.context.annotation.Profile as SpringProfile
 import org.springframework.http.MediaType
 import org.springframework.web.multipart.MaxUploadSizeExceededException
-import org.springframework.web.multipart.MultipartFile
 import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.http.HttpStatus.*
 import org.springframework.http.ResponseEntity
@@ -18,46 +17,28 @@ data class Problem(val message: String)
 class ContactUnavailable : RuntimeException()
 
 @RestController
+@SpringProfile("!portal")
 @RequestMapping("/api")
-class CaseApi(private val service: CaseService, private val intake: Intake) {
+class CaseApi(private val service: CaseService, private val profiles: DemoSession) {
     @GetMapping("/cases")
-    fun list(session: HttpSession) = service.list(actor(session)).map { it.summary() }
-
-    @PostMapping("/applications", consumes = ["application/json"])
-    @ResponseStatus(ACCEPTED)
-    fun submit(
-        session: HttpSession,
-        @RequestHeader("X-Profile", required = false) expected: String?,
-        @RequestHeader("X-Draft-Version", required = false) version: Long?,
-        @RequestBody body: ByteArray
-    ) = intake.accept(writer(session, expected), body, emptyList(), version)
-
-    @PostMapping("/applications", consumes = ["multipart/form-data"])
-    @ResponseStatus(ACCEPTED)
-    fun withPictures(
-        session: HttpSession,
-        @RequestHeader("X-Profile", required = false) expected: String?,
-        @RequestHeader("X-Draft-Version", required = false) version: Long?,
-        @RequestPart("application") body: ByteArray,
-        @RequestPart("images", required = false) images: List<MultipartFile>?
-    ) = intake.accept(writer(session, expected), body, images.orEmpty(), version)
+    fun list(session: HttpSession) = service.list(profiles.actor(session)).map { it.summary() }
 
     @GetMapping("/cases/{id}/pictures/{index}")
     fun picture(session: HttpSession, @PathVariable id: String, @PathVariable index: Int): ResponseEntity<ByteArray> {
-        val image = service.picture(actor(session), id, index)
+        val image = service.picture(profiles.actor(session), id, index)
         return ResponseEntity.ok().header("X-Content-Type-Options", "nosniff")
             .contentType(MediaType.parseMediaType(image.contentType)).body(image.bytes)
     }
 
     @GetMapping("/cases/{id}")
     fun get(session: HttpSession, @PathVariable id: String): Map<String, Any?> {
-        val actor = actor(session)
+        val actor = profiles.actor(session)
         return service.detail(actor, id).detail(actor)
     }
 
     @GetMapping("/cases/{id}/contact")
     fun contact(session: HttpSession, @PathVariable id: String) =
-        service.contact(actor(session), id) ?: throw ContactUnavailable()
+        service.contact(profiles.actor(session), id) ?: throw ContactUnavailable()
 
     @PostMapping("/cases/{id}/events")
     fun record(
@@ -66,7 +47,7 @@ class CaseApi(private val service: CaseService, private val intake: Intake) {
         @PathVariable id: String,
         @RequestBody event: NewEvent
     ): Map<String, Any?> {
-        val actor = writer(session, expected)
+        val actor = profiles.writer(session, expected)
         return service.record(actor, id, event).detail(actor)
     }
 

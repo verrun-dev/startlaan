@@ -65,3 +65,23 @@ CREATE TABLE IF NOT EXISTS portal.submission (
     fingerprint varchar(64) NOT NULL,
     PRIMARY KEY (applicant_id, draft_version)
 );
+
+-- Spring Session JDBC shares the selected demo profile between the two HTTP servers.
+CREATE TABLE IF NOT EXISTS spring_session (
+    primary_id            char(36) PRIMARY KEY,
+    session_id            char(36) NOT NULL UNIQUE,
+    creation_time         bigint NOT NULL,
+    last_access_time      bigint NOT NULL,
+    max_inactive_interval integer NOT NULL,
+    expiry_time           bigint NOT NULL,
+    principal_name        varchar(100)
+);
+CREATE INDEX IF NOT EXISTS spring_session_expiry ON spring_session (expiry_time);
+CREATE INDEX IF NOT EXISTS spring_session_principal ON spring_session (principal_name);
+
+CREATE TABLE IF NOT EXISTS spring_session_attributes (
+    session_primary_id char(36) NOT NULL REFERENCES spring_session (primary_id) ON DELETE CASCADE,
+    attribute_name     varchar(200) NOT NULL,
+    attribute_bytes    bytea NOT NULL,
+    PRIMARY KEY (session_primary_id, attribute_name)
+);

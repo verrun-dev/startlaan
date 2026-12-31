@@ -4,12 +4,14 @@ import no.startlaan.domain.*
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.ZonedDateTime
 
 @Component
+@Profile("!portal")
 @ConditionalOnProperty(name = ["demo.seed"], havingValue = "true")
 class DemoData(private val store: CaseStore, private val clock: Clock) : ApplicationRunner {
     @Transactional

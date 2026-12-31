@@ -7,17 +7,13 @@ import no.startlaan.application.Profile
 import no.startlaan.domain.*
 import no.startlaan.intake.EncodedImage
 import no.startlaan.intake.Images
+import no.startlaan.intake.Intake
+import org.springframework.context.annotation.Profile as SpringProfile
 import org.springframework.http.HttpStatus
 import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.web.bind.annotation.*
+import org.springframework.web.multipart.MultipartFile
 import java.time.Instant
-
-fun actor(session: HttpSession) = DemoProfiles.all.firstOrNull {
-    it.id == session.getAttribute("profile")
-} ?: DemoProfiles.officers.first()
-
-fun writer(session: HttpSession, expected: String?): Profile =
-    actor(session).takeIf { it.id == expected } ?: throw ForbiddenAction()
 
 data class SelectProfile(val profileId: String? = null, val fodselsnummer: String? = null)
 data class Session(val active: Profile, val profiles: List<Profile>)
@@ -27,10 +23,16 @@ data class Draft(
 )
 
 @RestController
+@SpringProfile("!sak")
 @RequestMapping("/api")
-class Portal(private val drafts: DraftStore, private val json: ObjectMapper) {
+class Portal(
+    private val drafts: DraftStore,
+    private val json: ObjectMapper,
+    private val intake: Intake,
+    private val profiles: DemoSession
+) {
     @GetMapping("/session")
-    fun current(session: HttpSession) = Session(actor(session), DemoProfiles.all)
+    fun current(session: HttpSession) = profiles.current(session)
 
     @PostMapping("/session", consumes = ["application/json"])
     fun select(@RequestBody input: SelectProfile, session: HttpSession): Session {
@@ -38,12 +40,30 @@ class Portal(private val drafts: DraftStore, private val json: ObjectMapper) {
         val chosen = DemoProfiles.all.firstOrNull {
             it.id == input.profileId || input.fodselsnummer != null && it.fodselsnummer == input.fodselsnummer
         } ?: throw IllegalArgumentException("Ukjent demoprofil.")
-        session.setAttribute("profile", chosen.id)
-        return Session(chosen, DemoProfiles.all)
+        return profiles.select(session, chosen)
     }
 
+    @PostMapping("/applications", consumes = ["application/json"])
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun submit(
+        session: HttpSession,
+        @RequestHeader("X-Profile", required = false) expected: String?,
+        @RequestHeader("X-Draft-Version", required = false) version: Long?,
+        @RequestBody body: ByteArray
+    ) = intake.accept(profiles.writer(session, expected), body, emptyList(), version)
+
+    @PostMapping("/applications", consumes = ["multipart/form-data"])
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun withPictures(
+        session: HttpSession,
+        @RequestHeader("X-Profile", required = false) expected: String?,
+        @RequestHeader("X-Draft-Version", required = false) version: Long?,
+        @RequestPart("application") body: ByteArray,
+        @RequestPart("images", required = false) images: List<MultipartFile>?
+    ) = intake.accept(profiles.writer(session, expected), body, images.orEmpty(), version)
+
     private fun applicant(session: HttpSession, expected: String?) =
-        writer(session, expected).takeUnless { it.officer() }?.id ?: throw ForbiddenAction()
+        profiles.writer(session, expected).takeUnless { it.officer() }?.id ?: throw ForbiddenAction()
 
     private fun StoredDraft.dto() = this@Portal.json.readValue(this.json, Draft::class.java)
         .copy(version = version, updatedAt = updatedAt)
