@@ -1,13 +1,14 @@
 import { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeftRight, Building2, Check, ChevronDown, ChevronRight, CircleCheck, Clock3,
-  FilePlus2, FolderOpen, Inbox, MailCheck, MessageSquareMore, Plus, RefreshCw, Search, X } from 'lucide-react'
+  FilePlus2, FolderOpen, Inbox, MailCheck, MessageSquareMore, RefreshCw, Search, X } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/source-serif-4'
 import { api, amount, date, initials, labels, message } from './api'
 import type { Profile, Schema, Status, Item } from './api'
 import Landscape from './Landscape'
-import Wizard from './Wizard'
+import {Portal,Login} from './Portal'
+import {Language,useText} from './language'
 import CaseView from './CaseView'
 import './styles.css'
 
@@ -16,7 +17,9 @@ function go(page = '') {
   window.scrollTo(0, 0)
 }
 
-function Header({session, change}:{session:Schema['Session'], change:(id:string)=>void}) {
+function Header({session, change, language, select, login}:{
+  language:string|null, select:(value:string)=>void, login:boolean, session:Schema['Session'], change:(id:string)=>void}) {
+  const t=useText()
   const modal = useRef<HTMLDialogElement>(null)
   const {active,profiles} = session
   const officer = active.role === 'OFFICER'
@@ -27,20 +30,24 @@ function Header({session, change}:{session:Schema['Session'], change:(id:string)
         <path stroke="#d69239" d="M12 16.5 20 10l8 6.5"/>
       </svg>Startlån
     </a>
-    <span className="product">{officer ? 'Saksbehandling' : 'Søknadsportal'}</span>
+    <span className="product">{language ? t('Søknadsportal','Application portal') : 'Saksbehandling'}</span>
     <span className="demo">Demo</span>
     <div className="spacer"/>
-    <button className="role" onClick={()=>modal.current?.showModal()} aria-label={'Bytt profil, ' + active.name}>
+    {language && <select className="lang" aria-label="Språk / Language" value={language}
+      onChange={e=>select(e.target.value)}>
+      <option value="nb">Norsk</option><option value="en">English</option>
+    </select>}
+    {!login && <button className="role" onClick={()=>modal.current?.showModal()} aria-label={t('Bytt profil, ','Switch profile, ') + active.name}>
       <span className="avatar">{initials(active.name)}</span>
-      <span>{active.name}<small>{officer?'Saksbehandler':'Innbygger'}</small></span>
+      <span>{active.name}<small>{officer?'Saksbehandler':t('Innbygger','Resident')}</small></span>
       <ChevronDown size={17}/>
-    </button>
+    </button>}
     <dialog ref={modal} className="profiles" aria-labelledby="choose">
-      <div className="row"><h2 id="choose">Bytt demoprofil</h2>
-        <button className="icon" aria-label="Lukk" onClick={()=>modal.current?.close()}><X/></button></div>
-      <p>Bruk bare oppdiktede opplysninger. Profilen gjelder alle faner i samme nettleser.</p>
+      <div className="row"><h2 id="choose">{t('Bytt demoprofil','Switch demo profile')}</h2>
+        <button className="icon" aria-label={t('Lukk','Close')} onClick={()=>modal.current?.close()}><X/></button></div>
+      <p>{t('Bruk bare oppdiktede opplysninger. Profilen gjelder alle faner i samme nettleser.','Use fictional data only. Your profile applies to all tabs in this browser.')}</p>
       {(['OFFICER','APPLICANT'] as const).map(role=><section key={role}>
-        <h3>{role==='OFFICER'?'Saksbehandlere':'Innbyggere'}</h3>
+        <h3>{role==='OFFICER'?t('Saksbehandlere','Case officers'):t('Innbyggere','Residents')}</h3>
         {profiles.filter(p=>p.role===role).map(p=><button className="person" key={p.id} onClick={()=>{
           modal.current?.close()
           if(p.id !== active.id) change(p.id)
@@ -53,9 +60,7 @@ function Header({session, change}:{session:Schema['Session'], change:(id:string)
 
 const icons = {RECEIVED:Inbox, IN_REVIEW:FolderOpen, AWAITING_REPLY:Clock3, REPLIED:MailCheck}
 
-function Overview({session,change}:{session:Schema['Session'],change:(id:string)=>void}) {
-  const {active} = session
-  const officer = active.role === 'OFFICER'
+function Overview({active}:{active:Profile}) {
   const [items,setItems] = useState<Item[]>([])
   const [status,filter] = useState<Status|''>('')
   const [query,setQuery] = useState('')
@@ -74,18 +79,16 @@ function Overview({session,change}:{session:Schema['Session'],change:(id:string)
     (i.id+' '+i.applicantName).toLowerCase().includes(query.trim().toLowerCase()))
   if(sort==='old')visible.reverse()
   if(sort==='amount')visible.sort((a,b)=>b.requested-a.requested)
-  const other = session.profiles.find(p=>p.municipality===active.municipality && p.role!==active.role)!
   return <>
     <section className="hero">
       <Landscape/>
       <div className="heroText">
         <div className="eyebrow"><Building2 size={18}/>{active.municipality} kommune</div>
-        <h1>{officer?'Saksoversikt':'Mine søknader'}</h1>
-        {officer ? <button className="link" onClick={()=>change(other.id)}><ArrowLeftRight size={16}/>Gå til søknadsportalen</button>
-          : <button className="primary" onClick={()=>go('ny')}><Plus size={18}/>Ny søknad</button>}
+        <h1>Saksoversikt</h1>
+        <button className="link" onClick={()=>go('portal')}><ArrowLeftRight size={16}/>Gå til søknadsportalen</button>
       </div>
     </section>
-    {officer && <div className="stats">
+    <div className="stats">
       {(Object.keys(labels) as Status[]).map(key=>{
         const Icon=icons[key]
         return <button key={key} className={'tile '+key} aria-pressed={key===status}
@@ -95,35 +98,34 @@ function Overview({session,change}:{session:Schema['Session'],change:(id:string)
           <strong>{busy?'–':items.filter(i=>i.status===key).length}</strong>
         </button>
       })}
-    </div>}
+    </div>
     <section className="tableCard panel">
       <div className="tools">
-        <div className="row"><h2>{status?labels[status]:officer?'Alle saker':'Søknader om startlån'}</h2>
+        <div className="row"><h2>{status?labels[status]:'Alle saker'}</h2>
           <span className="total">{visible.length}</span>
           {status&&<button className="icon" aria-label="Fjern statusfilter" onClick={()=>filter('')}><X size={17}/></button>}
         </div>
-        {officer&&<label className="field search"><Search size={18}/><input type="search" placeholder="Søk på navn eller saksnummer" aria-label="Søk på navn eller saksnummer" value={query} onChange={e=>setQuery(e.target.value)}/></label>}
+        <label className="field search"><Search size={18}/><input type="search" placeholder="Søk på navn eller saksnummer" aria-label="Søk på navn eller saksnummer" value={query} onChange={e=>setQuery(e.target.value)}/></label>
         <label className="field sort"><select aria-label="Sorter saker" value={sort} onChange={e=>setSort(e.target.value)}>
           <option value="new">Nyeste først</option><option value="old">Eldste først</option><option value="amount">Høyeste beløp</option>
         </select><ChevronDown size={16}/></label>
         <button className="icon reload" title="Oppdater listen" aria-label="Oppdater listen" disabled={busy} onClick={()=>refresh(v=>v+1)}><RefreshCw size={17}/></button>
       </div>
       {error?<p className="error" role="alert">{error}</p>:visible.length>0?
-        <table><thead><tr><th>{officer?'Søker':'Kommune'}</th><th>Saksnummer</th><th>Mottatt</th><th>Omsøkt beløp</th><th>Status</th><th aria-label="Åpne"/></tr></thead>
+        <table><thead><tr><th>Søker</th><th>Saksnummer</th><th>Mottatt</th><th>Omsøkt beløp</th><th>Status</th><th aria-label="Åpne"/></tr></thead>
           <tbody>{visible.map((item,i)=><tr key={item.id} onClick={()=>go(item.id)}>
-            <td><a href={'#'+item.id}>{officer?<><span className={'avatar tone'+(i%5)}>{initials(item.applicantName)}</span>{item.applicantName}</>:item.municipality}</a></td>
+            <td><a href={'#'+item.id}><span className={'avatar tone'+(i%5)}>{initials(item.applicantName)}</span>{item.applicantName}</a></td>
             <td>{item.id}</td><td>{date(item.submittedAt)}</td><td>{amount(item.requested)}</td>
-            <td><span className={'badge '+item.status}>{!officer&&item.status==='AWAITING_REPLY'?'Svar ønskes':labels[item.status]}</span></td>
+            <td><span className={'badge '+item.status}>{labels[item.status]}</span></td>
             <td><ChevronRight size={18}/></td>
           </tr>)}</tbody>
-        </table>: <div className="empty">{busy?'Henter oversikt …':officer?'Ingen saker matcher søket.':'Ingen søknader ennå.'}</div>}
+        </table>: <div className="empty">{busy?'Henter oversikt …':'Ingen saker matcher søket.'}</div>}
     </section>
-    {!officer&&<button className="link switchBack" onClick={()=>change(other.id)}>
-      <ArrowLeftRight size={16}/>Gå til saksbehandling i {active.municipality}</button>}
   </>
 }
 
 function Receipt({id}:{id:string}) {
+  const t=useText()
   const [registered,setRegistered]=useState(false)
   const [attempt,recheck]=useState(0)
   const [waiting,setWaiting]=useState(true)
@@ -143,13 +145,13 @@ function Receipt({id}:{id:string}) {
   },[id,attempt])
   return <section className="panel receipt" aria-live="polite">
     {registered?<CircleCheck size={48}/>:<FilePlus2 size={48}/>}
-    <h1>{registered?'Søknaden er registrert':'Søknaden er sendt'}</h1>
-    <p>{registered?'Kommunen har registrert saken. Du kan følge med og svare på spørsmål i portalen.':
-      'Søknaden ligger i kø hos mottaket. Du trenger ikke sende den på nytt.'}</p>
+    <h1>{registered?t('Søknaden er registrert','Application registered'):t('Søknaden er sendt','Application sent')}</h1>
+    <p>{registered?t('Kommunen har registrert saken. Du kan følge med og svare på spørsmål i portalen.','Your municipality has registered the case. You can track it and answer questions here.'):
+      t('Søknaden ligger i kø hos mottaket. Du trenger ikke sende den på nytt.','Your application was queued for registration. You do not need to send it again.')}</p>
     <strong>{id}</strong>
-    {registered?<button className="primary" onClick={()=>go(id)}><MessageSquareMore size={18}/>Se saken</button>:
-      <button className="secondary" disabled={waiting} onClick={()=>recheck(n=>n+1)}>{waiting?'Sjekker status …':'Sjekk status'}</button>}
-    <a href="#">Til oversikten</a>
+    {registered?<button className="primary" onClick={()=>go(id)}><MessageSquareMore size={18}/>{t('Se saken','View case')}</button>:
+      <button className="secondary" disabled={waiting} onClick={()=>recheck(n=>n+1)}>{waiting?t('Sjekker status …','Checking status …'):t('Sjekk status','Check status')}</button>}
+    <a href="#">{t('Til oversikten','My applications')}</a>
   </section>
 }
 
@@ -165,34 +167,39 @@ function App() {
     window.addEventListener('focus',sync)
     return ()=>{window.removeEventListener('hashchange',update);window.removeEventListener('focus',sync)}
   },[])
+  const [language, setLanguage]=useState(()=>localStorage.getItem('startlaan-lang')==='en'?'en':'nb')
+  const portal=page==='portal'||session?.active.role==='APPLICANT'
+  const locale=portal?language:'nb'
   useEffect(()=>{
-    document.title=(page==='ny'?'Ny søknad':page.startsWith('SL-')?page:
-      session?.active.role==='APPLICANT'?'Søknadsportal':'Saksoversikt')+' · Startlån'
-  },[session,page])
-  async function change(id:string){
+    document.documentElement.lang=locale
+    document.title=(page.startsWith('SL-')?page:portal?
+      (locale==='en'?'Application portal':'Søknadsportal'):'Saksoversikt')+' · Startlån'
+  },[locale,page,portal])
+  async function change(id:string, target=''){
     try {
-      const s = await api.switchTo(id)
+      const profile=session?.profiles.find(p=>p.id===id)
+      const s=profile?.fodselsnummer?await api.login(profile.fodselsnummer):await api.switchTo(id)
       setSession(s)
-      go()
+      go(target)
     } catch(err){setError(message(err))}
   }
-  if(error)return <div role="alert" className="empty">{error} <button className="secondary" onClick={()=>location.reload()}>Prøv igjen</button></div>
-  if(!session)return <p className="empty">Henter profil …</p>
-  const active:Profile=session.active
-  return <>
-    <Header session={session} change={change}/>
+  if(error)return <div role="alert" className="empty">{locale==='en'?'Could not load your profile.':error}
+    <button className="secondary" onClick={()=>location.reload()}>{locale==='en'?'Try again':'Prøv igjen'}</button></div>
+  if(!session)return <p className="empty">{locale==='en'?'Loading profile …':'Henter profil …'}</p>
+  const {active,profiles}=session
+  const officer=profiles.find(p=>p.role==='OFFICER' && p.municipality===active.municipality)!
+  return <Language.Provider value={locale}>
+    <Header session={session} change={change} login={page==='portal'} language={portal?language:null}
+      select={value=>{localStorage.setItem('startlaan-lang',value);setLanguage(value)}}/>
     <main className="wrap" key={active.id}>
-      {page==='ny' && active.role==='APPLICANT'?
-        <Wizard profile={active} onCancel={()=>go()} onSubmit={async(form,files)=>{
-          const accepted=await api.submit(active,form,files)
-          go('sendt/'+accepted.id)
-        }}/>:
-        /^sendt\/SL-\d+-\d+$/.test(page) && active.role==='APPLICANT'?<Receipt key={page} id={page.split('/')[1]}/>:
-        /^SL-\d+-\d+$/.test(page)?<CaseView id={page} key={page} profile={active} change={change} profiles={session.profiles}/>:
-        <Overview session={session} change={change}/>}
+      {page==='portal'?<Login profiles={profiles} choose={change}/>:
+        /^sendt\/SL-\d+-\d+$/.test(page) && portal?<Receipt key={page} id={page.split('/')[1]}/>:
+        /^SL-\d+-\d+$/.test(page)?<CaseView id={page} key={page} profile={active} change={id=>change(id,page)} profiles={profiles}/>:
+        portal?<Portal key={page==='ny'?'wizard':'portal'} active={active} officer={officer} change={change} edit={page==='ny'}/>:
+        <Overview active={active}/>}
     </main>
-    <footer className="wrap">Startlån · Lokalt øvingsmiljø for Husbanken-caset. Bruk bare fiktive opplysninger.</footer>
-  </>
+    <footer className="wrap">Startlån · {locale==='en'?'Local demo. Use fictional data only.':'Lokalt øvingsmiljø. Bruk bare fiktive opplysninger.'}</footer>
+  </Language.Provider>
 }
 
 createRoot(document.getElementById('root')!).render(<App/>)

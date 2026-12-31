@@ -103,3 +103,13 @@
   .wizard .w-row { flex-wrap: wrap; gap: .5rem; }
   .wizard dl { font-size: .9rem; }
 }
+
+.wizard .w-save { display: grid; justify-items: end; }
+.wizard .w-save small { font-size: .8rem; }
+.wizard .w-failure { background: #fff4eb; padding: 1rem; border: 1px solid #dcab83; border-radius: 12px; margin-bottom: 1rem; }
+.wizard .w-failure p { color: #7c3517; }
+.wizard .w-failure .w-row { flex-wrap: wrap; }
+.wizard .w-failure button { height: auto; text-align: left; flex-shrink: 1; }
+@media (max-width: 520px) {
+  .wizard .w-save { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem; width: 100%; }
+}

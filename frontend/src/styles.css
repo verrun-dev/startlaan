@@ -197,3 +197,31 @@ dd {text-align:right;font-weight:570}
   .role .avatar {width:34px;height:34px;font-size:13px}
   .hero:has(.primary) .landscape {max-width:65%}
 }
+
+/* Sign-in, language choice and the resident's case list */
+.lang {border:1px solid var(--line);background:white;color:var(--ink);font-size:14px;padding:7px;border-radius:9px;margin-right:6px}
+.towns,.towns button {display:flex;align-items:center;gap:8px}
+.towns {margin:24px 0 16px}
+.towns button {font-weight:600;color:var(--muted);border-radius:30px;padding:9px 18px;border:1px solid var(--line)}
+.towns button[aria-pressed=true] {color:white;background:var(--ink)}
+.residents {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(328px,100%),1fr));gap:12px}
+.residents .person {padding:18px;text-align:left;color:var(--ink)}
+.residents svg,.draft button {margin-left:auto}
+.residents small,.myCase small,.draft small {display:block;font-size:13px;font-weight:450;color:var(--muted);margin-top:3px}
+.draft {margin-top:20px;padding:17px 24px;flex-wrap:wrap}
+.myCase {display:grid;gap:16px;align-items:center;grid-template-columns:1fr 1fr 1fr auto;border-top:1px solid var(--line);padding:15px 25px;color:var(--ink)}
+.myCase .badge {justify-self:start}
+.myCase:hover {background:#f0f6f2}
+.switchBack {margin-right:24px;margin-top:20px}
+@media(max-width:780px) {
+  .top:has(.lang) .demo {display:none}
+  .top:has(.lang) {gap:5px}
+  .lang {margin:0;font-size:13px}
+  .myCase {grid-template-columns:1fr auto;gap:8px;padding:15px}
+  .myCase svg {justify-self:end}
+  .draft {padding:15px}
+  .login .hero {min-height:260px}
+  .login .heroText {max-width:350px}
+  .login .landscape {max-height:110px}
+  .towns button {padding:8px 12px}
+}
