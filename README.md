@@ -4,7 +4,7 @@ A fictional Norwegian municipal loan service for trying [Verified Run](https://g
 
 **Local demo only.** Use the supplied identities and fictional documents. Anyone with local access can switch roles. The application has no government affiliation, connects to no public registers and makes no loan decisions.
 
-[Try the demo](#try-the-demo) · [Architecture and messages](docs/architecture.md) · [OpenAPI](frontend/openapi/startlaan.yaml) · [Three coding exercises](#try-verified-run)
+[Try the demo](#try-the-demo) · [Architecture and messages](docs/architecture.md) · [OpenAPI](frontend/openapi/startlaan.yaml) · [Five coding exercises](#try-verified-run)
 
 ## Try the demo
 
@@ -102,13 +102,15 @@ git commit -m "Configure Verified Run for the Startlån demo"
 verrun check
 ```
 
-If init creates a shared `.verrun/.gitignore`, include that file in the configuration commit too. The three Norwegian briefs are independent. Start with the first, then try either of the larger exercises from a clean working tree.
+If init creates a shared `.verrun/.gitignore`, include that file in the configuration commit too. The five Norwegian briefs are independent. Start with the first, then try either of the larger exercises from a clean working tree.
 
 | Exercise | Command | What to verify |
 | --- | --- | --- |
 | [Filter a case journal](oppgaver/01-journalfilter.md) | `verrun feature oppgaver/01-journalfilter.md` | Restrict returned entries while keeping internal notes private. |
 | [Refactor the list query](oppgaver/02-lesemodell.md) | `verrun refactor oppgaver/02-lesemodell.md` | Preserve the public response and municipal boundaries while replacing full journal loads with a projection across four modules. |
 | [Request documents by a deadline](oppgaver/03-dokumentforespoersel.md) | `verrun feature oppgaver/03-dokumentforespoersel.md` | Add rules in the domain, connect the API and prove the request and reply flow. |
+| [End a shared session](oppgaver/04-logg-ut.md) | `verrun feature oppgaver/04-logg-ut.md` | Reject an old session across both API processes while keeping the saved draft. |
+| [Prioritize a municipal worklist](oppgaver/05-arbeidsliste.md) | `verrun feature oppgaver/05-arbeidsliste.md` | Verify queue order, privacy and municipality-specific counts through a case lifecycle. |
 
 For the refactor, review the proposed plan for **PRESERVE** and characterization tests that run on both versions. Existing team policy still applies. If a multi-part run is interrupted, use `verrun feature --resume` in the original checkout. Inspect the delivered local branch and verification results before merging.
 

@@ -28,4 +28,4 @@ Inspect the Maven reactor summary and the modules' `target/surefire-reports` and
 
 ## Deliberately open work
 
-Choose only the requested task in [oppgaver](oppgaver/). The journal filter, list query projection and time-limited document request are separate exercises. Respect each brief's scope and acceptance criteria. For a behavior-preserving refactor, first characterize the existing public behavior and run the same assertions before and after the change.
+Choose only the requested task in [oppgaver](oppgaver/). The journal filter, list query projection, document request, logout and worklist are separate exercises. Respect each brief's scope and acceptance criteria. For a behavior-preserving refactor, first characterize the existing public behavior and run the same assertions before and after the change.
