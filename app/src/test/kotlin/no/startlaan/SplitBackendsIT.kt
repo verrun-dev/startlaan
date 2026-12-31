@@ -1,6 +1,9 @@
 package no.startlaan
 
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.github.httpkt.dsl.HttpKt
+import io.github.httpkt.dsl.bodyAs
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -14,9 +17,7 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.kafka.KafkaContainer
 import java.net.CookieManager
-import java.net.URI
 import java.net.http.HttpClient
-import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.TimeUnit.SECONDS
@@ -37,62 +38,67 @@ class SplitBackendsIT {
             "--spring.datasource.password=${postgres.password}",
             "--spring.kafka.bootstrap-servers=${kafka.bootstrapServers}") as ServletWebServerApplicationContext
 
+    private fun HttpResponse<String>.expect(status: Int) = apply {
+        assertEquals(status, statusCode())
+    }
+
     @Test
     fun portalAndCasesShareLoginAndExchangeSubmissionsButOwnSeparateRoutes() {
         val cookies = CookieManager()
-        HttpClient.newBuilder().cookieHandler(cookies).build().use { browser ->
-            fun request(port: Int, path: String, status: Int, body: String? = null, profile: String? = null): String {
-                val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port$path"))
-                    .timeout(Duration.ofSeconds(15))
-                if (body != null) request.header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body))
-                if (profile != null) request.header("X-Profile", profile)
-                val response = browser.send(request.build(), HttpResponse.BodyHandlers.ofString())
-                assertEquals(status, response.statusCode())
-                return response.body()
-            }
+        val browser = HttpClient.newBuilder().cookieHandler(cookies).proxy(HttpClient.Builder.NO_PROXY).build()
+        browser.use {
+            fun ServletWebServerApplicationContext.client() = HttpKt(
+                baseUrl = "http://127.0.0.1:${webServer.port}",
+                httpClient = browser,
+                objectMapper = getBean(ObjectMapper::class.java),
+                requestTimeout = Duration.ofSeconds(15)
+            )
 
             start("portal").use { portal ->
-                val p = portal.webServer.port
-                val json = portal.getBean(ObjectMapper::class.java)
+                val portalApi = portal.client()
                 val db = portal.getBean(JdbcTemplate::class.java)
                 assertTrue(portal.getBeansOfType(Registration::class.java).isEmpty())
                 assertEquals(0, db.queryForObject("select count(*) from loan_case", Int::class.java))
-                assertTrue(request(p, "/api/ready", 200).isEmpty())
+                assertTrue(portalApi.get("/api/ready").expect(200).body().isEmpty())
                 assertTrue(cookies.cookieStore.cookies.isEmpty())
-                request(p, "/index.html", 404)
-                request(p, "/api/cases", 404)
-                request(p, "/api/session", 200)
+                portalApi.get("/index.html").expect(404)
+                portalApi.get("/api/cases").expect(404)
+                portalApi.get("/api/session").expect(200)
                 assertTrue(cookies.cookieStore.cookies.single().isHttpOnly)
                 assertEquals(listOf("profile"), db.queryForList(
                     "select attribute_name from spring_session_attributes", String::class.java))
 
                 // Restarting schema initialization in the second process must preserve the login.
                 start("sak").use { sak ->
-                    val s = sak.webServer.port
-                    assertTrue(request(s, "/api/ready", 200).isEmpty())
-                    request(s, "/index.html", 404)
-                    request(s, "/api/session", 404)
-                    request(s, "/api/draft", 404)
-                    request(s, "/api/applications", 404, "{}")
-                    assertFalse(json.readTree(request(s, "/api/cases", 200)).isEmpty)
-                    request(p, "/api/session", 200, """{"profileId":"applicant-1"}""")
-                    request(p, "/api/draft", 200, profile = "applicant-1")
-                    val form = """
-                        {"household":{"adults":1,"children":0,"housing":"Leier"},
-                         "finances":{"income":30000,"expenses":10000,"debt":0,"requested":1500000},
-                         "motivation":"Vi ønsker en fast bolig."}
-                    """.trimIndent()
-                    val id = json.readTree(request(p, "/api/applications", 202, form, "applicant-1"))["id"].asText()
-                    val path = "/api/cases/$id"
-                    await().atMost(30, SECONDS).untilAsserted { request(s, path, 200) }
-                    val event = """{"type":"REVIEW_STARTED","text":"","version":0}"""
-                    request(s, "$path/events", 403, event, "officer-trondheim")
-                    assertEquals(0L, json.readTree(request(s, path, 200))["version"].longValue())
-                    request(p, "/api/session", 200, """{"profileId":"officer-bergen"}""")
-                    request(s, path, 404, profile = "applicant-1")
+                    val caseApi = sak.client()
+                    assertTrue(caseApi.get("/api/ready").expect(200).body().isEmpty())
+                    caseApi.get("/index.html").expect(404)
+                    caseApi.get("/api/session").expect(404)
+                    caseApi.get("/api/draft").expect(404)
+                    caseApi.post("/api/applications") { json(emptyMap<String, Any>()) }.expect(404)
+                    assertFalse(caseApi.get("/api/cases").expect(200).bodyAs<JsonNode>().isEmpty)
+
+                    portalApi.post("/api/session") { json(mapOf("profileId" to "applicant-1")) }.expect(200)
+                    portalApi.get("/api/draft") { header("X-Profile", "applicant-1") }.expect(200)
+                    val id = portalApi.post("/api/applications") {
+                        header("X-Profile", "applicant-1")
+                        json(mapOf(
+                            "household" to mapOf("adults" to 1, "children" to 0, "housing" to "Leier"),
+                            "finances" to mapOf("income" to 30000, "expenses" to 10000, "debt" to 0, "requested" to 1500000),
+                            "motivation" to "Vi ønsker en fast bolig."
+                        ))
+                    }.expect(202).bodyAs<JsonNode>()["id"].asText()
+                    val path = "/api/cases/{id}"
+                    await().atMost(30, SECONDS).untilAsserted { caseApi.get(path, id).expect(200) }
+                    caseApi.post("$path/events", id) {
+                        header("X-Profile", "officer-trondheim")
+                        json(mapOf("type" to "REVIEW_STARTED", "text" to "", "version" to 0))
+                    }.expect(403)
+                    assertEquals(0L, caseApi.get(path, id).expect(200).bodyAs<JsonNode>()["version"].longValue())
+                    portalApi.post("/api/session") { json(mapOf("profileId" to "officer-bergen")) }.expect(200)
+                    caseApi.get(path, id) { header("X-Profile", "applicant-1") }.expect(404)
                     cookies.cookieStore.removeAll()
-                    request(s, "/api/cases", 403, profile = "officer-trondheim")
+                    caseApi.get("/api/cases") { header("X-Profile", "officer-trondheim") }.expect(403)
                 }
             }
         }

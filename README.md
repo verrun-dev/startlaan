@@ -62,12 +62,12 @@ flowchart LR
     Officer[Municipal case desk · NO] --> API[Case API]
     Citizen -->|Questions and replies| API
     API --> Data
-    API --> Contacts[Simulated contact register]
+    API -->|httpkt · JSON POST| Contacts[Simulated contact register]
 ```
 
 Eight Maven modules share one repository. Pure Kotlin models the household, finances and journal. Application services use ports for storage and contact lookup. Spring Boot wires the REST endpoints, Spring Data JPA, JDBC and Kafka adapters. Intake is a module inside the application JAR. The contact simulator runs as a separate Spring Boot process.
 
-The simulator accepts only predefined identifiers with a fictional day of birth, 32. Try Nora Berg in Trondheim while the application is running.
+The [contact adapter](kontakt-adapter/src/main/kotlin/no/startlaan/contact/ContactRegistryClient.kt) uses [httpkt](https://github.com/httpkt/httpkt) to send a JSON request and decode a typed response. The simulator accepts only predefined identifiers with a fictional day of birth, 32. Try Nora Berg in Trondheim while the application is running.
 
 ```sh
 curl -sS -H 'Content-Type: application/json' \

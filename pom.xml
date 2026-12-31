@@ -26,8 +26,18 @@
   <properties>
     <java.version>21</java.version>
     <kotlin.version>2.2.0</kotlin.version>
+    <httpkt.version>1.2.0</httpkt.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>io.github.httpkt</groupId>
+        <artifactId>httpkt-dsl</artifactId>
+        <version>${httpkt.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
   <build>
     <sourceDirectory>src/main/kotlin</sourceDirectory>
     <testSourceDirectory>src/test/kotlin</testSourceDirectory>

@@ -10,7 +10,7 @@ Startlån is a local simulation with fictional residents and municipal officers.
 | `application` | Application validation and conversion, case access rules, dialogue and role-specific views |
 | `soknadsmottak` | Submission validation, photo encoding, Kafka topics and producer |
 | `persistence` | PostgreSQL schema, Spring Data JPA case storage and JDBC adapters for pictures, drafts and submission references |
-| `kontakt-adapter` | HTTP implementation of the contact port |
+| `kontakt-adapter` | Contact lookup through [httpkt](https://github.com/httpkt/httpkt) |
 | `kontaktregister` | Separate Spring Boot simulator on port 8091 |
 | `frontend` | React, [OpenAPI](../frontend/openapi/startlaan.yaml), generated TypeScript types and static resources |
 | `app` | Spring Boot wiring, sessions, HTTP endpoints, Kafka consumer and error handling. Runs as portal, case service or combined application |
@@ -20,6 +20,15 @@ Startlån is a local simulation with fictional residents and municipal officers.
 The [Compose stack](../compose.yaml) serves React on loopback port 8090. Nginx forwards `/api/cases` and its descendants to the case service. The portal handles the session, drafts and submissions. Both processes run the same Maven artifact with separate Spring profiles and share an HTTP-only session cookie backed by Spring Session JDBC. The cookie identifies the server-side session. The caller cannot grant itself access with an `X-Profile` header. Only the case service seeds data and consumes application messages.
 
 [Debugging either backend](../README.md#debug-in-intellij-idea) keeps React and infrastructure running. The combined JAR remains available through `./start.sh --local`. It serves the bundled React assets, handles both APIs and uses servlet sessions.
+
+## Contact lookup
+
+The case service checks access before calling `ContactPort`. Its [Kotlin adapter](../kontakt-adapter/src/main/kotlin/no/startlaan/contact/ContactRegistryClient.kt)
+accepts only demo numbers and sends the number in the body of `POST /kontaktregister/oppslag`.
+Spring shares one `HttpKt` client and its Jackson mapper across lookups. The transport connects
+directly to the local simulator, refuses redirects and has a 500 ms connection timeout.
+The request timeout is one second. If the register is unavailable or returns unusable data,
+the contact endpoint responds with 503. The case itself remains readable.
 
 ## Drafts and asynchronous intake
 

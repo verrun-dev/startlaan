@@ -1,43 +1,47 @@
 package no.startlaan.contact
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import io.github.httpkt.dsl.HttpKt
+import io.github.httpkt.dsl.bodyAsOrNull
+import io.github.httpkt.dsl.header
 import no.startlaan.domain.Contact
 import no.startlaan.domain.ContactPort
-import org.springframework.beans.factory.annotation.Value
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.http.InvalidMediaTypeException
 import org.springframework.http.MediaType
-import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.stereotype.Component
-import org.springframework.web.client.RestClient
-import org.springframework.web.client.RestClientException
+import java.io.IOException
 
 @Component
-class ContactRegistryClient(
-    @Value("\${kontaktregister.url:http://127.0.0.1:8091}") baseUrl: String
-) : ContactPort {
-    private val client = RestClient.builder()
-        .baseUrl(baseUrl)
-        .requestFactory(SimpleClientHttpRequestFactory().apply {
-            setConnectTimeout(500)
-            setReadTimeout(1000)
-        })
-        .build()
+class ContactRegistryClient(@param:Qualifier("registryHttp") private val http: HttpKt) : ContactPort {
+    private val demoNumber = Regex("320190[0-9]{5}")
 
     override fun lookup(fodselsnummer: String): Contact? {
         // Send aldri reelle fødselsnumre til simulatoren.
-        if (!fodselsnummer.matches(Regex("320190[0-9]{5}"))) return null
+        if (!demoNumber.matches(fodselsnummer)) return null
         return try {
-            val record = client.post()
-                .uri("/kontaktregister/oppslag")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(mapOf("fodselsnummer" to fodselsnummer))
-                .retrieve()
-                .body(RegisterContact::class.java) ?: return null
+            val response = http.post("/kontaktregister/oppslag") {
+                json(Lookup(fodselsnummer))
+            }
+            if (response.statusCode() !in 200..299) return null
+            val type = MediaType.parseMediaType(response.header("Content-Type") ?: return null)
+            if (type.type != "application" || (type.subtype != "json" && type.subtypeSuffix != "json")) return null
+            val record = response.bodyAsOrNull<RegisterContact>() ?: return null
             if (record.telefon.isBlank() || record.epost.isBlank()) return null
             Contact(record.telefon, record.epost)
-        } catch (_: RestClientException) {
+        } catch (_: IOException) {
             // Kontaktdata er et tillegg. Resten av saken skal fortsatt kunne leses.
+            null
+        } catch (_: InvalidMediaTypeException) {
+            null
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
             null
         }
     }
 
+    private data class Lookup(val fodselsnummer: String)
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     private data class RegisterContact(val telefon: String, val epost: String)
 }
