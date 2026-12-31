@@ -1,0 +1,105 @@
+.wizard {
+  --ink: #103f38;
+  --brand: #12634f;
+  --line: #dbe3dd;
+  --muted: #526961;
+  color: var(--ink);
+  max-width: 780px;
+  margin: 0 auto 3rem;
+  scroll-margin-top: 88px;
+  line-height: 1.5;
+}
+.wizard *, .wizard *::after { box-sizing: border-box; }
+.wizard h1, .wizard h2, .wizard h3, .wizard p, .wizard dl { margin: 0; color: inherit; }
+.wizard h1, .wizard h2 { font-family: 'Source Serif 4 Variable', Georgia, serif; letter-spacing: -.03em; line-height: 1.15; font-weight: 570; }
+.wizard h1 { font-size: clamp(1.85rem, 5vw, 2.7rem); margin-bottom: .4rem; }
+.wizard h2 { font-size: 1.8rem; outline: none; }
+.wizard h3 { font-size: 1.12rem; }
+.wizard p, .wizard small { color: var(--muted); font-weight: 400; }
+.wizard .w-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.wizard .w-steps {
+  list-style: none; display: flex; padding: 0; margin: 1.75rem 0 1.5rem;
+  align-items: center; color: var(--muted); font-size: .92rem;
+}
+.wizard .w-steps li { display: flex; gap: .5rem; align-items: center; }
+.wizard .w-steps li:not(:last-child) { flex: 1; }
+.wizard .w-steps li:not(:last-child)::after { content: ''; height: 1px; background: #c6d6cd; flex: 1; margin: 0 .65rem 0 .3rem; }
+.wizard .w-steps b { width: 30px; height: 30px; border-radius: 50%; background: #e3eae5; display: grid; place-items: center; font-size: .85rem; }
+.wizard .w-steps .w-active b { background: #ceebdf; color: var(--brand); }
+.wizard .w-steps [aria-current] { color: var(--ink); font-weight: 700; }
+.wizard .w-steps [aria-current] b { color: white; background: var(--brand); }
+.wizard .w-card {
+  padding: clamp(1.125rem, 4vw, 2.25rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem;
+  border: 1px solid var(--line); border-radius: 20px; background: white; box-shadow: 0 4px 12px #103f3805;
+}
+.wizard h2 + p { margin-top: -.85rem; }
+.wizard .w-notice {
+  display: flex; gap: .6rem; align-items: center; color: var(--ink); background: #edf7f1;
+  padding: .85rem 1rem; border-radius: 10px; font-size: .875rem;
+}
+.wizard svg { flex: none; }
+.wizard .w-notice button { margin-left: auto; }
+.wizard .w-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 1.25rem; }
+.wizard .w-field { display: grid; gap: .4rem; min-width: 0; }
+.wizard label, .wizard legend { color: var(--ink); font-weight: 650; font-size: .95rem; }
+.wizard .w-input { position: relative; }
+.wizard .w-input span { position: absolute; inset: 50% 1rem auto auto; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.wizard input, .wizard textarea {
+  width: 100%; background: white; color: var(--ink); border: 1px solid #acbeb5; border-radius: 9px;
+  padding: .75rem .9rem; font: inherit; font-size: 1rem; line-height: 1.35; resize: vertical;
+}
+.wizard .w-input:has(span) input { padding-right: 3rem; }
+.wizard input::placeholder { color: #60766c; }
+.wizard [aria-invalid="true"] { border-color: #b5392b; }
+.wizard :is(input,textarea,button):focus-visible, .wizard .w-file:focus-within { outline: 3px solid #68bfa6; outline-offset: 2px; }
+.wizard fieldset { padding: 0; border: 0; margin: 0; min-width: 0; }
+.wizard legend { padding: 0; margin-bottom: .6rem; }
+.wizard .w-ages { display: grid; grid-template-columns: repeat(auto-fill,minmax(115px,1fr)); gap: .75rem; }
+.wizard .w-ages label, .wizard .w-field p { font-size: .875rem; font-weight: 400; }
+.wizard .w-counter { text-align: right; }
+.wizard .w-error, .wizard .w-error p { color: #a32b1d; font-size: .9rem; }
+.wizard .w-actions { border-top: 1px solid var(--line); padding-top: 1.25rem; }
+.wizard button, .wizard .w-file {
+  display: inline-flex; flex: none; gap: .5rem; align-items: center; justify-content: center;
+  background: transparent; color: var(--brand); font: inherit; font-weight: 650; font-size: .925rem;
+  border: 0; cursor: pointer; padding: 0; border-radius: 4px; min-height: 36px;
+}
+.wizard button:disabled { opacity: .65; cursor: wait; }
+.wizard .w-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.wizard .w-primary { margin-left: auto; border-radius: 10px; padding: .8rem 1.35rem; color: white; background: var(--brand); }
+.wizard .w-primary:not(:disabled):hover { background: var(--ink); }
+.wizard .w-file {
+  position: relative; background: #f7faf8; border: 1px dashed #77a18f; margin-top: .5rem;
+  padding: 1.25rem; border-radius: 10px; overflow: hidden;
+}
+.wizard .w-file:hover { background: #edf7f1; }
+.wizard .w-file input { cursor: pointer; position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
+.wizard .w-previews { list-style: none; display: grid; gap: .6rem; padding: 0; margin: .6rem 0; }
+.wizard .w-previews li { display: flex; align-items: center; gap: .75rem; font-size: .9rem; }
+.wizard .w-previews img { width: 68px; height: 52px; object-fit: cover; border-radius: 7px; }
+.wizard .w-previews span { overflow-wrap: anywhere; }
+.wizard .w-previews button { margin-left: auto; width: 36px; }
+.wizard dl { margin-top: -.8rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1rem; }
+.wizard dl div { display: contents; }
+.wizard dt, .wizard dd { margin: 0; padding: .35rem 0; overflow-wrap: anywhere; }
+.wizard dt { color: var(--muted); }
+.wizard dd { text-align: right; font-weight: 600; }
+.wizard .w-review { margin-top: -.7rem; overflow-wrap: anywhere; }
+.wizard .w-review p { white-space: pre-wrap; margin: .35rem 0 .8rem; }
+
+@media (max-width: 740px) {
+  .wizard .w-steps li:not([aria-current]) span { display: none; }
+  .wizard .w-steps li:not(:last-child)::after { margin: 0 .4rem 0 0; }
+  .wizard .w-notice { display: grid; grid-template-columns: auto 1fr; align-items: start; }
+  .wizard .w-notice button { grid-column: 2; justify-self: start; margin: 0; }
+}
+@media (max-width: 520px) {
+  .wizard .w-grid { grid-template-columns: minmax(0,1fr); }
+  .wizard .w-steps { font-size: .82rem; margin: 1.25rem 0; }
+  .wizard .w-steps li { gap: .25rem; }
+  .wizard .w-steps b { width: 25px; height: 25px; }
+  .wizard .w-card { gap: 1.1rem; }
+  .wizard .w-primary { font-size: .85rem; padding: .8rem; }
+  .wizard .w-row { flex-wrap: wrap; gap: .5rem; }
+  .wizard dl { font-size: .9rem; }
+}
