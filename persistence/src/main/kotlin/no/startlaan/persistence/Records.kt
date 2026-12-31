@@ -34,11 +34,15 @@ open class CaseRecord(
     open var adults: Int,
     open var children: Int,
     open var housing: String,
+    open var address: String,
+    open var childAges: IntArray,
     open var income: Long,
     open var expenses: Long,
     open var debt: Long,
     open var requested: Long,
+    open var savings: Long,
     open var motivation: String,
+    open var extraInformation: String,
     @Enumerated(EnumType.STRING) open var status: Status,
     open var entryCount: Int
 ) {
@@ -58,17 +62,17 @@ open class CaseRecord(
 
     fun domain() = LoanCase(
         id, municipality, applicantId, applicantName,
-        Household(adults, children, housing),
-        Finances(income, expenses, debt, requested),
-        motivation, status, journal.map { it.domain() }, version
+        Household(adults, children, housing, address, childAges.toList()),
+        Finances(income, expenses, debt, requested, savings),
+        motivation, status, journal.map { it.domain() }, version, extraInformation
     )
 }
 
 fun LoanCase.record() = CaseRecord(
     id, municipality, applicantId, applicantName,
-    household.adults, household.children, household.housing,
-    finances.income, finances.expenses, finances.debt, finances.requested,
-    motivation, status, journal.size
+    household.adults, household.children, household.housing, household.address, household.childAges.toIntArray(),
+    finances.income, finances.expenses, finances.debt, finances.requested, finances.savings,
+    motivation, extraInformation, status, journal.size
 ).also { it.append(journal) }
 
 @Entity

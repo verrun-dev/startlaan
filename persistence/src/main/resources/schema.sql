@@ -31,3 +31,19 @@ CREATE TABLE IF NOT EXISTS journal_entry (
     recorded_at     timestamp with time zone NOT NULL,
     UNIQUE (case_id, ordinal)
 );
+
+-- Keep existing demo databases usable when the application is restarted.
+ALTER TABLE loan_case
+    ADD COLUMN IF NOT EXISTS address text NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS child_ages integer[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS savings bigint NOT NULL DEFAULT 0 CHECK (savings >= 0),
+    ADD COLUMN IF NOT EXISTS extra_information text NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS case_picture (
+    case_id         varchar(32) NOT NULL REFERENCES loan_case (id),
+    ordinal         integer NOT NULL CHECK (ordinal >= 0),
+    content_type    varchar(100) NOT NULL,
+    bytes           bytea NOT NULL CHECK (octet_length(bytes) > 0),
+    byte_count      integer GENERATED ALWAYS AS (octet_length(bytes)) STORED,
+    PRIMARY KEY (case_id, ordinal)
+);

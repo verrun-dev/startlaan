@@ -1,0 +1,488 @@
+openapi: 3.0.3
+info:
+  title: Startlån
+  version: 1.0.0
+  description: |
+    Lokalt øvingsmiljø med syntetiske profiler. Den aktive profilen lagres i
+    nettleserens sesjon. Bruk bare oppdiktede opplysninger i søknader og meldinger.
+paths:
+  /api/session:
+    get:
+      operationId: getSession
+      summary: Hent aktiv profil og tilgjengelige demoprofiler
+      responses:
+        '200':
+          $ref: '#/components/responses/Session'
+    post:
+      operationId: switchProfile
+      summary: Bytt aktiv profil i denne sesjonen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profileId]
+              properties:
+                profileId:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Session'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/cases:
+    get:
+      operationId: listCases
+      summary: Hent kommunens saker som saksbehandler eller egne saker som søker
+      responses:
+        '200':
+          description: Saker den aktive profilen har tilgang til.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CaseSummary'
+  /api/applications:
+    post:
+      operationId: submitApplication
+      summary: Send inn søknad som innbygger
+      description: |
+        Søker og kommune hentes fra den aktive profilen. Send søknaden som JSON
+        uten bilder, eller bruk multipart med én JSON-del og én del per bilde.
+        Tjeneren koder bildene som Base64 i Kafka-meldingen. Saksopprettelsen
+        skjer asynkront etter at Kafka har bekreftet mottak.
+      parameters:
+        - $ref: '#/components/parameters/Profile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Application'
+          multipart/form-data:
+            schema:
+              type: object
+              required: [application]
+              properties:
+                application:
+                  $ref: '#/components/schemas/Application'
+                images:
+                  type: array
+                  maxItems: 3
+                  description: Opptil tre PNG- eller JPEG-bilder, høyst 1 MiB per bilde.
+                  items:
+                    type: string
+                    format: binary
+                    maxLength: 1048576
+            encoding:
+              application:
+                contentType: application/json
+              images:
+                contentType: image/png, image/jpeg
+      responses:
+        '202':
+          description: Kafka har mottatt søknaden. Saken kan bruke litt tid på å vises.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Et bilde eller hele forespørselen er for stor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Mottak av søknaden kunne ikke bekreftes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/cases/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      operationId: getCase
+      summary: Hent søknad, status og synlige journalposter
+      description: Søkeren får ikke se interne notater.
+      responses:
+        '200':
+          $ref: '#/components/responses/Case'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/cases/{id}/pictures/{index}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - name: index
+        in: path
+        required: true
+        description: Bildets indeks i saken. Første bilde har indeks 0.
+        schema:
+          type: integer
+          minimum: 0
+    get:
+      operationId: getPicture
+      summary: Hent ett bilde fra søknaden
+      responses:
+        '200':
+          description: Binære bildedata.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/cases/{id}/events:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      operationId: addEvent
+      summary: Journalfør en handling i saken
+      description: |
+        Saksbehandler kan starte behandling, stille spørsmål og skrive interne
+        notater. Søkeren kan svare mens saken venter på svar.
+      parameters:
+        - $ref: '#/components/parameters/Profile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewEvent'
+      responses:
+        '200':
+          $ref: '#/components/responses/Case'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/cases/{id}/contact:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      operationId: getContact
+      summary: Hent søkerens kontaktinformasjon som saksbehandler i kommunen
+      responses:
+        '200':
+          description: Syntetiske kontaktopplysninger for søkeren.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Kontaktopplysningene kunne ikke hentes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  parameters:
+    CaseId:
+      name: id
+      in: path
+      required: true
+      description: Saksnummer.
+      schema:
+        type: string
+    Profile:
+      name: X-Profile
+      in: header
+      required: true
+      description: ID-en til den aktive profilen da skjemaet ble åpnet.
+      schema:
+        type: string
+  responses:
+    Session:
+      description: Aktiv profil og alle valgbare profiler.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Session'
+    Case:
+      description: Sak med oppdatert status og journal.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CaseDetail'
+    Invalid:
+      description: Ugyldig forespørsel.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Profilen har ikke tilgang til denne handlingen.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Ressursen ble ikke funnet.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Kontroller aktiv profil og sakens status og versjon før du prøver igjen.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Session:
+      type: object
+      required: [active, profiles]
+      properties:
+        active:
+          $ref: '#/components/schemas/Profile'
+        profiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Profile'
+    Profile:
+      type: object
+      required: [id, name, municipality, role]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        municipality:
+          type: string
+        role:
+          type: string
+          enum: [OFFICER, APPLICANT]
+    CaseSummary:
+      type: object
+      required: [id, applicantName, municipality, status, submittedAt, requested]
+      properties:
+        id:
+          type: string
+        applicantName:
+          type: string
+        municipality:
+          type: string
+        status:
+          $ref: '#/components/schemas/Status'
+        submittedAt:
+          type: string
+          format: date-time
+        requested:
+          type: integer
+          description: Omsøkt beløp i hele kroner.
+          minimum: 1
+          maximum: 999999999
+    Accepted:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+    PictureInfo:
+      type: object
+      required: [index, contentType, size]
+      properties:
+        index:
+          type: integer
+          minimum: 0
+          maximum: 2
+        contentType:
+          type: string
+          enum: [image/png, image/jpeg]
+        size:
+          type: integer
+          description: Bildets størrelse i byte før Base64-koding.
+          minimum: 1
+          maximum: 1048576
+    CaseDetail:
+      allOf:
+        - $ref: '#/components/schemas/CaseSummary'
+        - $ref: '#/components/schemas/Application'
+        - type: object
+          required: [version, journal, pictures, extraInformation, household, finances]
+          properties:
+            extraInformation:
+              $ref: '#/components/schemas/ExtraInformation'
+            household:
+              type: object
+              required: [address, childAges]
+              properties:
+                address:
+                  $ref: '#/components/schemas/Address'
+                childAges:
+                  $ref: '#/components/schemas/ChildAges'
+            finances:
+              type: object
+              required: [savings]
+              properties:
+                savings:
+                  $ref: '#/components/schemas/Savings'
+            pictures:
+              type: array
+              maxItems: 3
+              items:
+                $ref: '#/components/schemas/PictureInfo'
+            version:
+              type: integer
+              minimum: 0
+            journal:
+              type: array
+              items:
+                $ref: '#/components/schemas/JournalEntry'
+    Application:
+      type: object
+      required: [household, finances, motivation]
+      properties:
+        household:
+          $ref: '#/components/schemas/Household'
+        finances:
+          $ref: '#/components/schemas/Finances'
+        motivation:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        extraInformation:
+          $ref: '#/components/schemas/ExtraInformation'
+    ExtraInformation:
+      type: string
+      description: Tilleggsopplysninger. Tom tekst når feltet utelates.
+      maxLength: 3000
+    Address:
+      type: string
+      description: Husstandens adresse. Tom tekst når feltet utelates.
+      maxLength: 200
+    ChildAges:
+      type: array
+      description: Barnas alder i hele år. Tom liste når feltet utelates.
+      maxItems: 30
+      items:
+        type: integer
+        minimum: 0
+        maximum: 17
+    Savings:
+      type: integer
+      description: Oppsparte midler i hele kroner. Verdien settes til 0 når feltet utelates.
+      minimum: 0
+      maximum: 999999999
+    Household:
+      type: object
+      required: [adults, children, housing]
+      properties:
+        adults:
+          type: integer
+          minimum: 1
+          maximum: 20
+        children:
+          type: integer
+          minimum: 0
+          maximum: 30
+        housing:
+          type: string
+          description: Nåværende bosituasjon.
+          minLength: 1
+          maxLength: 100
+        address:
+          $ref: '#/components/schemas/Address'
+        childAges:
+          $ref: '#/components/schemas/ChildAges'
+    Finances:
+      type: object
+      description: Alle beløp oppgis i hele norske kroner.
+      required: [income, expenses, debt, requested]
+      properties:
+        income:
+          type: integer
+          description: Husstandens samlede nettoinntekt per måned.
+          minimum: 0
+          maximum: 999999999
+        expenses:
+          type: integer
+          description: Husstandens samlede utgifter per måned.
+          minimum: 0
+          maximum: 999999999
+        debt:
+          type: integer
+          description: Samlet gjeld.
+          minimum: 0
+          maximum: 999999999
+        requested:
+          type: integer
+          description: Omsøkt lånebeløp.
+          minimum: 1
+          maximum: 999999999
+        savings:
+          $ref: '#/components/schemas/Savings'
+    Status:
+      type: string
+      enum: [RECEIVED, IN_REVIEW, AWAITING_REPLY, REPLIED]
+    EntryType:
+      type: string
+      enum: [SUBMITTED, REVIEW_STARTED, QUESTION, REPLY, INTERNAL_NOTE]
+    JournalEntry:
+      type: object
+      required: [type, author, text, at]
+      properties:
+        type:
+          $ref: '#/components/schemas/EntryType'
+        author:
+          type: string
+        text:
+          type: string
+        at:
+          type: string
+          format: date-time
+    NewEvent:
+      type: object
+      required: [type, text, version]
+      properties:
+        type:
+          type: string
+          enum: [REVIEW_STARTED, QUESTION, INTERNAL_NOTE, REPLY]
+        text:
+          type: string
+          description: Send tom streng ved behandlingsstart. Andre handlinger krever tekst.
+          maxLength: 2000
+        version:
+          type: integer
+          description: Saksversjonen som handlingen gjelder.
+          minimum: 0
+    Contact:
+      type: object
+      required: [telefon, epost]
+      properties:
+        telefon:
+          type: string
+        epost:
+          type: string
+          format: email
+    Problem:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string

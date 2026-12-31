@@ -5,8 +5,9 @@ import java.time.Instant
 enum class Status { RECEIVED, IN_REVIEW, AWAITING_REPLY, REPLIED }
 enum class EntryType { SUBMITTED, REVIEW_STARTED, QUESTION, REPLY, INTERNAL_NOTE }
 
-data class Household(val adults: Int, val children: Int, val housing: String)
-data class Finances(val income: Long, val expenses: Long, val debt: Long, val requested: Long)
+data class Household(val adults: Int, val children: Int, val housing: String,
+                     val address: String = "", val childAges: List<Int> = emptyList())
+data class Finances(val income: Long, val expenses: Long, val debt: Long, val requested: Long, val savings: Long = 0)
 data class JournalEntry(val type: EntryType, val author: String, val text: String, val at: Instant)
 
 data class LoanCase(
@@ -19,7 +20,8 @@ data class LoanCase(
     val motivation: String,
     val status: Status,
     val journal: List<JournalEntry>,
-    val version: Long? = null
+    val version: Long? = null,
+    val extraInformation: String = ""
 )
 
 interface CaseStore {

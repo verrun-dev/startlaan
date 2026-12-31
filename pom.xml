@@ -16,6 +16,7 @@
   <modules>
     <module>domain</module>
     <module>application</module>
+    <module>soknadsmottak</module>
     <module>persistence</module>
     <module>kontakt-adapter</module>
     <module>kontaktregister</module>
