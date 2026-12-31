@@ -8,7 +8,7 @@ A fictional Norwegian municipal loan service for trying [Verified Run](https://g
 
 ## Try the demo
 
-Install JDK 21, Maven 3.9, Node.js 22.12+ with npm, and Docker with Compose v2. Start Docker. Set `JAVA_HOME` to JDK 21 if the scripts cannot find it.
+Start Docker Desktop with a recent Compose release (2.24.4 or later). Docker builds the demo with JDK 21, Maven and Node.js 22. No local build tools are required to run the full stack.
 
 ```sh
 git clone https://github.com/verrun-dev/startlaan.git
@@ -16,7 +16,7 @@ cd startlaan
 ./start.sh
 ```
 
-The first run downloads dependencies, packages two Spring Boot JARs and starts PostgreSQL and Kafka in Docker. React and the API share the same origin. No separate frontend server is needed.
+The first run downloads the build images and dependencies. One command starts React, the applicant API, the case API, the simulated contact register, PostgreSQL and Kafka. The browser uses a single origin. You can also run `docker compose up -d --build --wait` directly.
 
 | Open | Try |
 | --- | --- |
@@ -31,7 +31,24 @@ The first run downloads dependencies, packages two Spring Boot JARs and starts P
 
 The session is shared by tabs in the same browser profile. For two independent users, open a private window or another browser. Changing the language only translates interface text. Free text and messages keep their original wording.
 
-Press Ctrl+C in the terminal to stop both JARs. Run `docker compose stop` to stop the containers. Docker volumes preserve cases, drafts and messages. The local ports are 8090 (application), 8091 (simulated register), 55432 (PostgreSQL) and 59092 (Kafka). See `target/startlaan.log` and `target/kontaktregister.log` for startup diagnostics.
+Stop with `./start.sh stop`. Docker volumes keep cases, drafts and messages. To follow the services, run `docker compose logs -f portal sak`.
+
+## Debug in IntelliJ IDEA
+
+Open the root `pom.xml` as one Maven project, select JDK 21 as project SDK and let IntelliJ import the modules. Run a command below **before** clicking the matching Debug configuration. The scripts change which service handles the requests while the browser URLs stay the same.
+
+| Run from the repository root | Debug configuration in IntelliJ | Docker runs |
+| --- | --- | --- |
+| `./start.sh` | None | All six services |
+| `./start.sh sak` | **Startlån – Saksbehandling** on 8093 | Everything except the case API and Kafka consumer |
+| `./start.sh portal` | **Startlån – Søknadsportal** on 8092 | Everything except the applicant API and intake |
+| `./start.sh begge` | Both, one after the other | React, contact simulator, PostgreSQL and Kafka |
+
+The two [run configurations](.run) use the same `app` module and `no.startlaan.StartlaanApplicationKt`. To create one manually, choose Application, the `app` classpath and program arguments `--spring.profiles.active=sak` or `--spring.profiles.active=portal`. Stop the previous IntelliJ processes before switching modes. Return to `./start.sh` to run everything in Docker.
+
+**Try a breakpoint.** In the portal, pause in `Portal.save` when the applicant saves a draft. In the case service, pause in `Registration.receive` after submitting. Continue the consumer to see the receipt update. Client requests to a stopped backend will fail until you start it.
+
+The scripts layer [compose.debug-sak.yaml](compose.debug-sak.yaml) or [compose.debug-portal.yaml](compose.debug-portal.yaml) over [compose.yaml](compose.yaml). They stop the matching container first so a second Kafka consumer cannot take the message. Docker Desktop connects to the host via `host.docker.internal`. The local backends use loopback ports 55432 for PostgreSQL, 59092 for Kafka and 8091 for the contact register. Both read the same demo login from PostgreSQL.
 
 ## Inside the repository
 
@@ -67,7 +84,7 @@ See the [module map, delivery guarantees and case transitions](docs/architecture
 ./start.sh --built
 ```
 
-Run verification with Docker available. Testcontainers creates disposable databases and a broker independently of the demo volumes. Stop the demo JARs before rebuilding in the same working tree. Maven generates the React client types from [the contract](frontend/openapi/startlaan.yaml), type-checks the frontend and packages the static assets. Surefire runs unit and web tests. Failsafe runs the PostgreSQL and Kafka integration tests during `verify`. Inspect both `target/surefire-reports` and `target/failsafe-reports` in the modules.
+For local verification install JDK 21, Maven 3.9, Node.js 22.12+ with npm and start Docker. Stop the Compose demo before using `./start.sh --built`, which runs the original combined JAR and contact register locally. Use Ctrl+C to stop them and `./start.sh stop` for the remaining containers. Testcontainers creates disposable databases and a broker independently of the demo volumes. Stop the demo JARs before rebuilding in the same working tree. Maven generates the React client types from [the contract](frontend/openapi/startlaan.yaml), type-checks the frontend and packages the static assets. Surefire runs unit and web tests. Failsafe runs the PostgreSQL and Kafka integration tests during `verify`. Inspect both `target/surefire-reports` and `target/failsafe-reports` in the modules.
 
 The same Maven command runs the React tests in Vitest with jsdom. They cover saving and reopening an application, switching languages, validating child ages and handling a version conflict. The report is [generated during verification](frontend/pom.xml) at `frontend/target/vitest-reports/TEST-frontend.xml`. To run just the frontend, use `mvn -B -ntp -pl frontend clean verify`.
 

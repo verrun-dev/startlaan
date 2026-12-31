@@ -13,7 +13,13 @@ Startlån is a local simulation with fictional residents and municipal officers.
 | `kontakt-adapter` | HTTP implementation of the contact port |
 | `kontaktregister` | Separate Spring Boot simulator on port 8091 |
 | `frontend` | React, [OpenAPI](../frontend/openapi/startlaan.yaml), generated TypeScript types and static resources |
-| `app` | Spring Boot wiring, sessions, HTTP endpoints, Kafka consumer and error handling. Serves the UI and API on port 8090 |
+| `app` | Spring Boot wiring, sessions, HTTP endpoints, Kafka consumer and error handling. Runs as portal, case service or combined application |
+
+## Runtime modes
+
+The [Compose stack](../compose.yaml) serves React on loopback port 8090. Nginx forwards `/api/cases` and its descendants to the case service. The portal handles the session, drafts and submissions. Both processes run the same Maven artifact with separate Spring profiles and share an HTTP-only session cookie backed by Spring Session JDBC. The cookie identifies the server-side session. The caller cannot grant itself access with an `X-Profile` header. Only the case service seeds data and consumes application messages.
+
+[Debugging either backend](../README.md#debug-in-intellij-idea) keeps React and infrastructure running. The combined JAR remains available through `./start.sh --local`. It serves the bundled React assets, handles both APIs and uses servlet sessions.
 
 ## Drafts and asynchronous intake
 

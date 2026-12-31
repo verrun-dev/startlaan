@@ -1,0 +1,7 @@
+# The case process is started from IntelliJ on the Docker Desktop host.
+services:
+  sak:
+    profiles: [intellij]
+  frontend:
+    environment:
+      SAK_UPSTREAM: host.docker.internal:8093

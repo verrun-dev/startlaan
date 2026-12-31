@@ -1,0 +1,10 @@
+# The portal process is started from IntelliJ on the Docker Desktop host.
+services:
+  portal:
+    profiles: [intellij]
+  sak:
+    depends_on:
+      portal: !reset null
+  frontend:
+    environment:
+      PORTAL_UPSTREAM: host.docker.internal:8092
