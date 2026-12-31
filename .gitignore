@@ -1,0 +1,11 @@
+target/
+dist/
+node_modules/
+frontend/src/generated/
+.idea/
+*.iml
+.DS_Store
+.env
+*.log
+.verrun/local/
+.verrun/verrun.local.toml

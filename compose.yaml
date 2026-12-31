@@ -1,0 +1,19 @@
+name: startlaan-demo
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: startlaan
+      POSTGRES_USER: startlaan
+      POSTGRES_PASSWORD: lokal-demo
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - saker:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U startlaan -d startlaan"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  saker:
