@@ -33,9 +33,9 @@ class ContactRegistryClientTest {
 
     @Test
     fun `adapteren sender nummeret i POST-kroppen og leser svaret`() {
-        respond(200, """{"telefon":"+47 00 00 00 01","epost":"nora.berg@example.invalid"}""")
+        respond(200, "{\"telefon\":\"+47 00 00 00 01\",\"epost\":\"nora.berg@example.invalid\"}")
         assertEquals(Contact("+47 00 00 00 01", "nora.berg@example.invalid"), client.lookup("32019000001"))
-        assertEquals("""POST /kontaktregister/oppslag {"fodselsnummer":"32019000001"}""", requests.single())
+        assertEquals("POST /kontaktregister/oppslag {\"fodselsnummer\":\"32019000001\"}", requests.single())
     }
 
     @Test
@@ -55,7 +55,7 @@ class ContactRegistryClientTest {
 
     @Test
     fun `ufullstendige kontaktopplysninger blir ikke vist`() {
-        respond(200, """{"telefon":"+47 00 00 00 01"}""")
+        respond(200, "{\"telefon\":\"+47 00 00 00 01\"}")
         assertNull(client.lookup("32019000001"))
     }
 }

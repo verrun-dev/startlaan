@@ -24,7 +24,7 @@ mvn -B -ntp -pl domain -am test
 
 The script selects JDK 21 and runs `mvn -B -ntp clean verify`. Maven also runs npm, generates TypeScript from OpenAPI, type-checks and bundles the UI. Testcontainers starts its own PostgreSQL and Kafka instances. No running demo is required.
 
-Inspect the Maven reactor summary and the modules' `target/surefire-reports`. Confirm the intended tests ran without failures, errors or skips. Add regression tests, including rejected operations and unchanged state. For async behavior, wait for observable results with a timeout. For UI changes, smoke-test the packaged app with `./start.sh --built` after verification. Report any unchecked behavior.
+Inspect the Maven reactor summary and the modules' `target/surefire-reports` and `target/failsafe-reports`. Confirm the intended tests ran without failures, errors or skips. Add regression tests, including rejected operations and unchanged state. For async behavior, wait for observable results with a timeout. For UI changes, smoke-test the packaged app with `./start.sh --built` after verification. Report any unchecked behavior.
 
 ## Deliberately open work
 

@@ -47,7 +47,7 @@ class PersistenceTestConfiguration
     webEnvironment = SpringBootTest.WebEnvironment.NONE,
     properties = ["spring.sql.init.mode=always", "spring.jpa.hibernate.ddl-auto=validate"]
 )
-class JpaCaseStoreTest @Autowired constructor(
+class JpaCaseStoreIT @Autowired constructor(
     private val store: CaseStore,
     private val documents: DocumentStore,
     private val drafts: DraftStore,

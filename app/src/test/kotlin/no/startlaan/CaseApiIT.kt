@@ -38,7 +38,7 @@ import javax.imageio.ImageIO
 @SpringBootTest(classes = [StartlaanApplication::class], properties = ["demo.seed=false"])
 @AutoConfigureMockMvc
 @Testcontainers
-class CaseApiTest @Autowired constructor(
+class CaseApiIT @Autowired constructor(
     private val mvc: MockMvc,
     private val json: ObjectMapper,
     private val producer: KafkaTemplate<String, String>
